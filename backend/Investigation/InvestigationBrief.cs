@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace AltusIQ.Api.Investigation;
 
@@ -39,6 +40,25 @@ public static class BriefValidator
     private static readonly string[] Plausibilities = ["low", "medium", "high"];
     private static readonly string[] Qualities = ["poor", "fair", "good"];
     private static readonly string[] ForbiddenKeys = ["cause", "confidence"];
+
+    /// <summary>Rejected in any prose field. The eval harness matches the same way.</summary>
+    public static readonly IReadOnlyList<string> BannedWords =
+        ["alert", "warning", "threat", "incident", "confidence", "cause", "safety", "monitor"];
+
+    private static readonly (string Word, Regex Pattern)[] BannedPatterns =
+        BannedWords.Select(w => (w, WordPattern(w))).ToArray();
+
+    /// <summary>Whole word or a plain inflection ("caused", "monitoring"), case-insensitive.</summary>
+    public static bool UsesWord(string text, string word) => WordPattern(word).IsMatch(text);
+
+    private static Regex WordPattern(string word)
+    {
+        var w = Regex.Escape(word.ToLowerInvariant());
+        var forms = word.EndsWith('e')
+            ? $"{w}[sd]?|{Regex.Escape(word[..^1].ToLowerInvariant())}ing"
+            : $"{w}(?:s|ed|ing)?";
+        return new Regex($@"\b(?:{forms})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
 
     /// <summary>
     /// Parses the model's text into a brief. Tolerates a fenced code block or
@@ -112,10 +132,46 @@ public static class BriefValidator
                 index++;
             }
 
-            brief = new InvestigationBrief(summary, observations, explanations, unknowns, quality, followUp);
+            var parsed = new InvestigationBrief(summary, observations, explanations, unknowns, quality, followUp);
+            if (FindBannedWord(parsed) is { } hit)
+            {
+                error = $"the word \"{hit.Word}\" is not allowed in any form, and {hit.Field} uses it";
+                return false;
+            }
+
+            brief = parsed;
             error = string.Empty;
             return true;
         }
+    }
+
+    private static (string Word, string Field)? FindBannedWord(InvestigationBrief brief)
+    {
+        foreach (var (field, text) in ProseFields(brief))
+        {
+            foreach (var (word, pattern) in BannedPatterns)
+            {
+                if (pattern.IsMatch(text))
+                    return (word, field);
+            }
+        }
+        return null;
+    }
+
+    private static IEnumerable<(string Field, string Text)> ProseFields(InvestigationBrief brief)
+    {
+        yield return ("summary", brief.Summary);
+        for (var i = 0; i < brief.Observations.Count; i++)
+            yield return ($"observations[{i}]", brief.Observations[i]);
+        for (var i = 0; i < brief.Explanations.Count; i++)
+        {
+            yield return ($"explanations[{i}].hypothesis", brief.Explanations[i].Hypothesis);
+            for (var j = 0; j < brief.Explanations[i].Evidence.Count; j++)
+                yield return ($"explanations[{i}].evidence[{j}]", brief.Explanations[i].Evidence[j]);
+        }
+        for (var i = 0; i < brief.Unknowns.Count; i++)
+            yield return ($"unknowns[{i}]", brief.Unknowns[i]);
+        yield return ("recommended_follow_up", brief.RecommendedFollowUp);
     }
 
     private static bool ContainsKey(JsonElement element, string key)

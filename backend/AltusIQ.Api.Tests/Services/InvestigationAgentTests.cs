@@ -139,6 +139,23 @@ public class InvestigationAgentTests
         Assert.Equal("openrouter", result.Provider);
     }
 
+    [Fact]
+    public async Task A_brief_with_a_banned_word_is_sent_back_once_and_the_rephrased_brief_is_stored()
+    {
+        var h = new Harness(s => s.Providers.RemoveAt(1));
+        h.Llm.ThenBrief(FakeLlmClient.ValidBrief.Replace("Why the code was set.", "The underlying cause."))
+             .ThenBrief(FakeLlmClient.ValidBrief);
+
+        var result = await h.Run();
+
+        Assert.Equal(InvestigationStatus.Completed, result.Status);
+        Assert.Equal(2, h.Llm.Requests.Count);
+        var retry = h.Llm.Requests[1].Messages[^1].Content;
+        Assert.Contains("\"cause\"", retry);
+        Assert.Contains("unknowns[0]", retry);
+        Assert.Equal("Why the code was set.", Assert.Single(result.Brief!.Unknowns));
+    }
+
     // ---- provider fallback ----
 
     [Fact]

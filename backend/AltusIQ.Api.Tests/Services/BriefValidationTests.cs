@@ -27,6 +27,38 @@ public class BriefValidationTests
         Assert.Contains(field, error);
     }
 
+    private const string BriefTemplate =
+        """{"summary":"S","observations":["O"],"explanations":[{"hypothesis":"H","evidence":["E"],"plausibility":"low"}],"unknowns":["U"],"evidence_quality":"fair","recommended_follow_up":"F"}""";
+
+    [Theory]
+    [InlineData("O", "No ATC incident record was returned.", "incident", "observations[0]")]
+    [InlineData("U", "The underlying cause of the 7600.", "cause", "unknowns[0]")]
+    [InlineData("S", "A descent, possibly caused by a radio fault.", "cause", "summary")]
+    [InlineData("H", "Crew monitoring a technical issue", "monitor", "explanations[0].hypothesis")]
+    [InlineData("E", "A Safety-related precaution", "safety", "explanations[0].evidence[0]")]
+    [InlineData("F", "Check for ALERTS from the operator.", "alert", "recommended_follow_up")]
+    public void A_banned_word_in_any_form_is_rejected_with_the_word_and_field_named(
+        string placeholder, string prose, string word, string field)
+    {
+        var json = BriefTemplate.Replace($"\"{placeholder}\"", $"\"{prose}\"");
+
+        Assert.False(BriefValidator.TryParse(json, out var brief, out var error));
+        Assert.Null(brief);
+        Assert.Contains($"\"{word}\"", error);
+        Assert.Contains(field, error);
+    }
+
+    [Theory]
+    [InlineData("Held the code because of an unknown reason.")]
+    [InlineData("An incidental turn near the airport.")]
+    [InlineData("A precautionary return, cautious descent.")]
+    public void Words_that_only_contain_a_banned_word_are_allowed(string prose)
+    {
+        var json = BriefTemplate.Replace("\"S\"", $"\"{prose}\"");
+
+        Assert.True(BriefValidator.TryParse(json, out _, out var error), error);
+    }
+
     [Fact]
     public void Metar_visibility_carries_its_unit_in_the_field_name()
     {

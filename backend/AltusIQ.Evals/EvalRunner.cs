@@ -194,11 +194,10 @@ public sealed class EvalRunner
         if (c.Expect.Grounded is { } grounded && r.Status != InvestigationStatus.Skipped && r.Grounded != grounded)
             failures.Add($"grounded: expected {grounded}, got {r.Grounded}");
 
-        // Whole words, case-insensitive: "because" must not trip "cause".
         var text = r.Brief?.ToJson() ?? r.RawOutput ?? string.Empty;
         foreach (var banned in c.Expect.MustNotContain)
         {
-            if (System.Text.RegularExpressions.Regex.IsMatch(text, $@"\b{System.Text.RegularExpressions.Regex.Escape(banned)}\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            if (BriefValidator.UsesWord(text, banned))
                 failures.Add($"brief contains \"{banned}\"");
         }
 
