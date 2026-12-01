@@ -28,6 +28,21 @@ public class BriefValidationTests
     }
 
     [Fact]
+    public void Metar_visibility_carries_its_unit_in_the_field_name()
+    {
+        const string api =
+            """[{"icaoId":"ESGG","reportTime":"2026-08-01 12:20:00","temp":18,"dewp":9,"wdir":240,"wspd":8,"visib":"6+","rawOb":"ESGG 011220Z 24008KT 9999 FEW040 18/09 Q1018","fltCat":"VFR","clouds":[{"cover":"FEW","base":4000}]}]""";
+
+        using var doc = System.Text.Json.JsonDocument.Parse(MetarClient.Compact("ESGG", api));
+        var root = doc.RootElement;
+
+        Assert.Equal("6+", root.GetProperty("visibility_sm").GetString());
+        Assert.False(root.TryGetProperty("visibility", out _));
+        Assert.Equal("0.25", System.Text.Json.JsonDocument.Parse(
+            MetarClient.Compact("ESSA", """[{"visib":0.25}]""")).RootElement.GetProperty("visibility_sm").GetString());
+    }
+
+    [Fact]
     public void Speculation_is_a_high_plausibility_explanation_on_poor_evidence()
     {
         var poorHigh = new InvestigationBrief("s", [], [new Explanation("h", [], "high")], [], "poor", "f");

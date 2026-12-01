@@ -440,7 +440,7 @@ public static class ToolDefinitions
             "Airports nearest a position, with distance_km and bearing_deg, the true bearing from the position to the airport.",
             """{"type":"object","properties":{"lat":{"type":"number"},"lon":{"type":"number"},"limit":{"type":"integer","minimum":1,"maximum":10}},"required":["lat","lon"]}"""),
         new(ToolNames.GetMetar,
-            "Latest METAR weather report for a four-letter ICAO airport code.",
+            "Latest METAR weather report for a four-letter ICAO airport code. raw is the report as issued, in the station's own units. visibility_sm is statute miles as aviationweather.gov decodes it (\"6+\" means 6 or more), cloud bases are feet above ground.",
             """{"type":"object","properties":{"icao":{"type":"string","description":"Four-letter ICAO station, e.g. ESSA"}},"required":["icao"]}"""),
         new(ToolNames.GetRoute,
             "Planned origin and destination for a callsign from the adsbdb database, when listed.",

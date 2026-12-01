@@ -367,7 +367,7 @@
       "dewpoint_c": 10,
       "wind_dir_deg": 270,
       "wind_kt": 12,
-      "visibility": "6+",
+      "visibility_sm": "6+",
       "flight_category": "VFR",
       "clouds": "[{\"cover\":\"SCT\",\"base\":3000}]"
     },

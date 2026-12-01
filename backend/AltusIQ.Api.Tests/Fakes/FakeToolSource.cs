@@ -9,7 +9,7 @@ internal sealed class FakeToolSource : IInvestigationToolSource
         """[{"icao":"ESSA","iata":"ARN","name":"Stockholm Arlanda","distance_km":12.4,"bearing_deg":210},{"icao":"ESSB","iata":"BMA","name":"Stockholm Bromma","distance_km":31.0,"bearing_deg":195}]""";
 
     public const string MetarEssaFog =
-        """{"station":"ESSA","raw":"ESSA 011220Z 18004KT 0400 FG VV002 03/03 Q1012","report_time":"2026-08-01 12:20:00","temp_c":3,"dewpoint_c":3,"wind_dir_deg":180,"wind_kt":4,"visibility":"0.25","flight_category":"LIFR"}""";
+        """{"station":"ESSA","raw":"ESSA 011220Z 18004KT 0400 FG VV002 03/03 Q1012","report_time":"2026-08-01 12:20:00","temp_c":3,"dewpoint_c":3,"wind_dir_deg":180,"wind_kt":4,"visibility_sm":"0.25","flight_category":"LIFR"}""";
 
     public Dictionary<string, string?> Outputs { get; } = new()
     {

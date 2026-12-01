@@ -77,7 +77,7 @@ public class InvestigationAgentTests
         var result = await h.Run();
 
         Assert.Equal(InvestigationStatus.Completed, result.Status);
-        Assert.Equal("investigate.v2", result.PromptVersion);
+        Assert.Equal("investigate.v3", result.PromptVersion);
         Assert.Equal("groq", result.Provider);
         Assert.Equal("groq-model", result.Model);
         Assert.Equal(50 + 120, result.InputTokens);
@@ -458,6 +458,6 @@ public class InvestigationAgentTests
         Assert.Empty(h.Tools.Calls);
         Assert.Null(result.Brief);
         Assert.Null(result.ToStoredJson());
-        Assert.Equal("investigate.v2", result.PromptVersion);
+        Assert.Equal("investigate.v3", result.PromptVersion);
     }
 }

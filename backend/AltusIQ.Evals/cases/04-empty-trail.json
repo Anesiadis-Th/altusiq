@@ -54,7 +54,7 @@
       "dewpoint_c": 8,
       "wind_dir_deg": 200,
       "wind_kt": 6,
-      "visibility": "6+",
+      "visibility_sm": "6+",
       "flight_category": "MVFR",
       "clouds": "[{\"cover\":\"BKN\",\"base\":2500}]"
     },

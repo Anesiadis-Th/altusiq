@@ -7,7 +7,7 @@ namespace AltusIQ.Api.Investigation;
 /// </summary>
 public sealed class PromptStore
 {
-    public const string CurrentVersion = "investigate.v2";
+    public const string CurrentVersion = "investigate.v3";
 
     private readonly Lazy<string> _text;
 

@@ -55,7 +55,8 @@ public sealed class MetarClient
         }
     }
 
-    private static string Compact(string station, string json)
+    /// <summary>visib is statute miles for every station, whatever unit the raw report uses.</summary>
+    internal static string Compact(string station, string json)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -76,7 +77,7 @@ public sealed class MetarClient
             dewpoint_c = Num("dewp"),
             wind_dir_deg = Num("wdir"),
             wind_kt = Num("wspd"),
-            visibility = m.TryGetProperty("visib", out var vis) ? vis.ToString() : null,
+            visibility_sm = m.TryGetProperty("visib", out var vis) ? vis.ToString() : null,
             flight_category = Str("fltCat"),
             clouds = m.TryGetProperty("clouds", out var clouds) ? clouds.ToString() : null
         });

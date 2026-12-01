@@ -735,7 +735,7 @@
       "dewpoint_c": 9,
       "wind_dir_deg": 240,
       "wind_kt": 8,
-      "visibility": "6+",
+      "visibility_sm": "6+",
       "flight_category": "VFR",
       "clouds": "[{\"cover\":\"FEW\",\"base\":4000}]"
     },

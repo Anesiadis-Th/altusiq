@@ -287,7 +287,7 @@
       "dewpoint_c": 3,
       "wind_dir_deg": 180,
       "wind_kt": 4,
-      "visibility": "0.25",
+      "visibility_sm": "0.25",
       "flight_category": "LIFR",
       "clouds": "[{\"cover\":\"OVX\",\"base\":200}]"
     },
