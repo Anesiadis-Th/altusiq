@@ -13,8 +13,8 @@ public class LlmSettings
 
     public int MaxToolSteps { get; set; } = 6;
 
-    /// <summary>A longer retry hint skips the provider instead of waiting.</summary>
-    public int MaxRetryWaitSeconds { get; set; } = 30;
+    /// <summary>A per-minute limit never asks for more than 60 s; a longer hint skips the provider.</summary>
+    public int MaxRetryWaitSeconds { get; set; } = 60;
 
     /// <summary>Tried in order.</summary>
     public List<LlmProviderSettings> Providers { get; set; } = [];

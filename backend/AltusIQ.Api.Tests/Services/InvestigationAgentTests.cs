@@ -188,6 +188,20 @@ public class InvestigationAgentTests
     }
 
     [Fact]
+    public async Task A_per_minute_wait_just_over_30_s_is_still_retried_on_the_same_provider()
+    {
+        var h = new Harness();
+        h.Llm.ThenRateLimited(TimeSpan.FromSeconds(30.6675)).ThenBrief(FakeLlmClient.ValidBrief);
+
+        var run = h.Run();
+        h.Clock.Advance(TimeSpan.FromSeconds(35));
+        var result = await run;
+
+        Assert.Equal(InvestigationStatus.Completed, result.Status);
+        Assert.Equal(["groq", "groq"], h.Llm.Requests.Select(r => r.Provider.Name));
+    }
+
+    [Fact]
     public void The_padded_wait_covers_the_shortfall_groq_asked_for_after_a_live_retry()
     {
         var asked = TimeSpan.FromSeconds(24.8325);
