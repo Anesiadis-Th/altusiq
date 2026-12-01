@@ -89,6 +89,7 @@ public class InvestigationAgentTests
 
         var stored = JsonDocument.Parse(result.ToStoredJson()!).RootElement;
         Assert.Equal("fair", stored.GetProperty("evidence_quality").GetString());
+        Assert.False(stored.TryGetProperty("IsSpeculative", out _));
     }
 
     [Fact]

@@ -21,6 +21,7 @@ public sealed record InvestigationBrief(
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 
+    [JsonIgnore]
     public bool IsSpeculative =>
         EvidenceQuality == "poor" && Explanations.Any(e => e.Plausibility == "high");
 }
