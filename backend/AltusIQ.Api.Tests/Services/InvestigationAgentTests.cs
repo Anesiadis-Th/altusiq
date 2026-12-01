@@ -149,6 +149,7 @@ public class InvestigationAgentTests
         var retry = h.Llm.Requests[1].Messages[^1].Content;
         Assert.Contains("\"cause\"", retry);
         Assert.Contains("unknowns[0]", retry);
+        Assert.Contains("rephrase that field", retry);
         Assert.Equal("Why the code was set.", Assert.Single(result.Brief!.Unknowns));
     }
 

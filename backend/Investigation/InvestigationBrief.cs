@@ -128,7 +128,7 @@ public static class BriefValidator
             var parsed = new InvestigationBrief(summary, observations, explanations, unknowns, quality, followUp);
             if (FindBannedWord(parsed) is { } hit)
             {
-                error = $"the word \"{hit.Word}\" is not allowed in any form, and {hit.Field} uses it";
+                error = $"the word \"{hit.Word}\" is not allowed in any form, and {hit.Field} uses it; rephrase that field without it";
                 return false;
             }
 

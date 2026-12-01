@@ -38,5 +38,5 @@ Reply with one JSON object and nothing else, in exactly this shape:
   ],
   "unknowns": ["what the data cannot show"],
   "evidence_quality": "poor|fair|good",
-  "recommended_follow_up": "one sentence on which public source could settle what the data cannot"
+  "recommended_follow_up": "one sentence on which public source could settle what the data cannot, such as an operator or aviation authority statement"
 }
