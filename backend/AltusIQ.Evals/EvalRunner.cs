@@ -24,7 +24,8 @@ public sealed record CaseResult(
     [property: JsonPropertyName("model_calls")] int ModelCalls,
     [property: JsonPropertyName("expectation_failures")] IReadOnlyList<string> ExpectationFailures,
     [property: JsonPropertyName("brief")] InvestigationBrief? Brief,
-    [property: JsonPropertyName("error")] string? Error);
+    [property: JsonPropertyName("error")] string? Error,
+    [property: JsonPropertyName("raw_output")] string? RawOutput);
 
 public sealed record Summary(
     [property: JsonPropertyName("cases")] int Cases,
@@ -169,7 +170,7 @@ public sealed class EvalRunner
     {
         if (r.Error == InvestigationAgent.BudgetSpentReason)
             return new CaseResult(c.Name, BudgetExhaustedStatus, false, false, [], r.ToolsCalled, false, false,
-                latencyMs, r.InputTokens + r.OutputTokens, r.ModelCalls, [], null, r.Error);
+                latencyMs, r.InputTokens + r.OutputTokens, r.ModelCalls, [], null, r.Error, null);
 
         var failures = new List<string>();
 
@@ -208,6 +209,7 @@ public sealed class EvalRunner
             r.ModelCalls,
             failures,
             r.Brief,
-            r.Error);
+            r.Error,
+            r.Brief is null ? r.RawOutput : null);
     }
 }
