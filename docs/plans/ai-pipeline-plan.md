@@ -47,8 +47,9 @@ Also confirmed: OpenSky credits are three independent 4,000 per day buckets and 
 - [x] Live evals only on manual dispatch, so they never share the production quota by accident.
 - [x] README wording: "pushed", not "streaming"; refresh test counts and provider names.
 - [x] Fix the data-only brief crashing on a missing route or a tool error object.
-- [ ] Apply the `AddAnomalyEvents` and `AddInvestigationTrace` migrations to Supabase (nothing applies them at startup).
-- [ ] Merge, deploy, and collect two to three weeks of events and the per-poll volume log.
+- [x] Apply the `AddAnomalyEvents` and `AddInvestigationTrace` migrations to Supabase (nothing applies them at startup).
+- [x] Merge and deploy (Fly release 76, 2026-11-24).
+- [ ] Collect two to three weeks of events and the per-poll volume log.
 
 ### Step 1: next-day outcome labels
 
