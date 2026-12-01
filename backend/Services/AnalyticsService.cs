@@ -7,8 +7,7 @@ namespace AltusIQ.Api.Services;
 
 public class AnalyticsService(AltusIqDbContext db, IMemoryCache cache)
 {
-    // 14 and not 15: retention measures its window from the moment it runs, so
-    // the 15th day back is already partly purged. See ADR-013.
+    // 14, not 15: retention has already partly purged the 15th day back.
     private const int WindowDays = 14;
     private const int TopN = 10;
     private const string CacheKey = "analytics";
@@ -25,8 +24,6 @@ public class AnalyticsService(AltusIqDbContext db, IMemoryCache cache)
         return result!;
     }
 
-    // The warmer calls this on a shorter period than the TTL, so the entry is
-    // replaced before it can expire and no reader pays for the aggregation.
     public async Task<AnalyticsResponseDto> RefreshAsync(CancellationToken ct)
     {
         var result = await ComputeAnalyticsAsync(ct);
@@ -36,12 +33,10 @@ public class AnalyticsService(AltusIqDbContext db, IMemoryCache cache)
 
     private async Task<AnalyticsResponseDto> ComputeAnalyticsAsync(CancellationToken ct)
     {
-        // Whole UTC days, `to` exclusive. A window ending at "now" leaves the
-        // first and last buckets partial and draws a cliff that isn't real.
+        // Whole UTC days, `to` exclusive, so no edge bucket is partial.
         var to = DateTime.UtcNow.Date;
         var from = to.AddDays(-WindowDays);
 
-        // Every aggregation below builds on this. ClosedAt is indexed.
         var window = db.Flights.Where(f =>
             f.ClosedAt != null && f.ClosedAt >= from && f.ClosedAt < to);
 
@@ -73,8 +68,7 @@ public class AnalyticsService(AltusIqDbContext db, IMemoryCache cache)
     private static async Task<(int Total, IReadOnlyList<AirportTrafficDto> Top)>
         GetAirportTrafficAsync(IQueryable<Models.Flight> window, CancellationToken ct)
     {
-        // An airport counts as busy either way, so group each column in SQL and
-        // merge the two small result sets here instead of a UNION.
+        // Two small GROUP BYs merged here rather than a UNION.
         var departures = await window
             .Where(f => f.DepartureAirport != null)
             .GroupBy(f => f.DepartureAirport!)
@@ -111,12 +105,10 @@ public class AnalyticsService(AltusIqDbContext db, IMemoryCache cache)
             .Take(TopN)
             .ToList();
 
-        // The dictionary already holds every airport, so the denominator is free.
         return (byAirport.Count, top);
     }
 
-    // Same-airport pairs are training circuits, not routes. Shared so the top 10
-    // and the "of N" denominator agree on what counts.
+    // Same-airport pairs are training circuits, not routes.
     private static IQueryable<Models.Flight> RoutedFlights(IQueryable<Models.Flight> window) =>
         window.Where(f =>
             f.DepartureAirport != null
@@ -126,8 +118,7 @@ public class AnalyticsService(AltusIqDbContext db, IMemoryCache cache)
     private static async Task<IReadOnlyList<RouteDto>> GetTopRoutesAsync(
         IQueryable<Models.Flight> window, CancellationToken ct)
     {
-        // EF can order an anonymous projection but not a record constructor, so
-        // project first and map to the DTO afterwards.
+        // EF cannot order by a record constructor, so project first.
         var rows = await RoutedFlights(window)
             .GroupBy(f => new { f.DepartureAirport, f.ArrivalAirport })
             .Select(g => new
@@ -162,7 +153,7 @@ public class AnalyticsService(AltusIqDbContext db, IMemoryCache cache)
 
         var counts = rows.ToDictionary(r => DateOnly.FromDateTime(r.Day), r => r.Count);
 
-        // Gap-fill so a quiet day is a zero, not a hole in the line.
+        // Gap-fill so a quiet day is a zero, not a hole.
         var days = new List<FlightsPerDayDto>();
         for (var day = DateOnly.FromDateTime(from); day < DateOnly.FromDateTime(to); day = day.AddDays(1))
             days.Add(new FlightsPerDayDto(day, counts.GetValueOrDefault(day)));

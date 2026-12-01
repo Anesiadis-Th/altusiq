@@ -3,11 +3,7 @@ using System.Text.Json;
 using AltusIQ.Api.Models;
 using AltusIQ.Evals;
 
-// Usage: dotnet run --project backend/AltusIQ.Evals [-- --cases <dir>] [--results <dir>]
-// Replay mode by default. Live mode when LLM_API_KEY and LLM_PROVIDER are set
-// (LLM_MODEL and LLM_BASE_URL optionally override the provider table).
-// Exit code is non-zero only for harness errors, or for failed expectations in
-// replay mode, which are code regressions. Live-mode quality never fails the run.
+// Replay by default; live when LLM_API_KEY and LLM_PROVIDER are set. Only replay failures fail the run.
 
 var casesDir = Arg(args, "--cases") ?? Path.Combine(AppContext.BaseDirectory, "cases");
 var resultsDir = Arg(args, "--results") ?? Path.Combine(Directory.GetCurrentDirectory(), "results");
@@ -69,9 +65,7 @@ static LlmProviderSettings? LiveProvider()
     if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(provider))
         return null;
 
-    // Known providers come from the API's appsettings.json, so the eval runs the
-    // same model as production. Any other provider, for example a local Ollama
-    // server, needs LLM_BASE_URL and LLM_MODEL.
+    // Known providers come from the API's appsettings.json; any other needs LLM_BASE_URL and LLM_MODEL.
     var known = ProductionProviders()
         .FirstOrDefault(p => string.Equals(p.Name, provider, StringComparison.OrdinalIgnoreCase));
 
@@ -89,8 +83,6 @@ static LlmProviderSettings? LiveProvider()
     };
 }
 
-// Reads Llm:Providers from appsettings.json, which the project reference to the
-// API copies into this executable's output directory.
 static IReadOnlyList<LlmProviderSettings> ProductionProviders()
 {
     var path = Path.Combine(AppContext.BaseDirectory, "appsettings.json");

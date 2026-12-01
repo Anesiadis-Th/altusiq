@@ -120,8 +120,7 @@ export default function PlaybackControls({
 
         <ControlGroup>
           {SPEEDS.map((s, i) => (
-            // A wrapper div would break the group's first:/last: corner
-            // rounding, which needs the buttons as direct children.
+            // No wrapper div: first:/last: rounding needs the buttons as direct children.
             <Fragment key={s}>
               {i > 0 && <GroupDivider />}
               <GroupButton

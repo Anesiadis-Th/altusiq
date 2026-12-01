@@ -138,7 +138,6 @@ public class RetentionService : BackgroundService
         if (_settings.EventRetentionDays <= 0)
             return;
 
-        // Events are rare enough that one statement is fine; no batching.
         var cutoff = DateTime.UtcNow.AddDays(-_settings.EventRetentionDays);
         var deleted = await db.AnomalyEvents
             .Where(e => e.ConfirmedAt < cutoff)

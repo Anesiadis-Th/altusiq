@@ -51,8 +51,6 @@ public record AnomalyEventDetailDto(
     int? LatencyMs
 );
 
-/// <summary>What the detector freezes into EvidenceJson. Two snapshots, because the
-/// trail at close can differ from (or be gone since) the trail at confirm.</summary>
 public record AnomalyEvidence(
     EvidenceSnapshot? AtConfirm,
     EvidenceSnapshot? AtClose

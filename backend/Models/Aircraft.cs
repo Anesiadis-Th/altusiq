@@ -16,11 +16,7 @@ public class Aircraft
     public double? VerticalRate { get; set; }
     public long LastContact { get; set; }
 
-    /// <summary>
-    /// Transponder code, OpenSky state index 14. Kept off the SignalR wire on
-    /// purpose: it feeds the emergency-squawk detector only, and the frontend
-    /// Aircraft type must not change. See ADR-018.
-    /// </summary>
+    /// <summary>Detector input only; kept off the SignalR wire.</summary>
     [JsonIgnore]
     public string? Squawk { get; set; }
 }

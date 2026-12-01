@@ -19,9 +19,7 @@ export function haversineKm(
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a));
 }
 
-// adsbdb's callsign table goes stale when airlines reassign flight numbers, so
-// drop a route if the aircraft sits nowhere near the line between its airports.
-// The tolerance is generous on purpose: SID turns and holds must not trip it.
+// adsbdb routes go stale; the tolerance is generous so SID turns and holds pass.
 export function isRoutePlausible(
   route: FlightRoute,
   aircraftLat: number,

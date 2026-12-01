@@ -33,16 +33,14 @@ export function useActivePanel({
     function handlePointerDown(event: PointerEvent) {
       const target = event.target as Node;
 
-      // The TopBar counts as inside. Its buttons toggle the panel themselves,
-      // so closing here would let the same click reopen it.
+      // The TopBar counts as inside: its buttons toggle the panel themselves.
       if (panelRef.current?.contains(target)) return;
       if (topBarRef.current?.contains(target)) return;
 
       setActivePanel(null);
     }
 
-    // Escape closes anything. Outside-click is only for the anchored rails, since
-    // the analytics overlay covers the viewport and would close on its own content.
+    // Outside-click only for anchored rails; the analytics overlay covers the viewport.
     const anchored =
       activePanel === "search" ||
       activePanel === "history" ||

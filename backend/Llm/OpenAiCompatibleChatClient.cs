@@ -9,11 +9,6 @@ using AltusIQ.Api.Models;
 
 namespace AltusIQ.Api.Llm;
 
-/// <summary>
-/// Chat completions over the OpenAI-compatible shape that Groq and OpenRouter
-/// both speak, with the tools parameter. Keys come from the environment
-/// variable each provider names; nothing here knows a provider by name.
-/// </summary>
 public sealed partial class OpenAiCompatibleChatClient : ILlmClient
 {
     private readonly HttpClient _http;
@@ -79,8 +74,7 @@ public sealed partial class OpenAiCompatibleChatClient : ILlmClient
         if (code >= 500)
             return new LlmException(LlmFailureKind.ServerError, $"{provider} returned {code}: {snippet}", code);
 
-        // Groq and OpenRouter both reject tools on a model that lacks them with
-        // a 4xx whose message names the feature. Fall back to single-shot mode.
+        // Both providers answer tools on a model without them with a 4xx that names the feature.
         if (sentTools && code is 400 or 404 or 422
             && body.Contains("tool", StringComparison.OrdinalIgnoreCase))
             return new LlmException(LlmFailureKind.ToolsUnsupported, $"{provider} rejected tools: {snippet}", code);
@@ -88,13 +82,7 @@ public sealed partial class OpenAiCompatibleChatClient : ILlmClient
         return new LlmException(LlmFailureKind.Other, $"{provider} returned {code}: {snippet}", code);
     }
 
-    /// <summary>
-    /// The wait a 429 asks for: the Retry-After header, or the "try again in
-    /// 9.225s" that Groq writes in the error body, whichever is longer. The body
-    /// uses Go durations ("2m59.5s", "530ms"), while a header may round to whole
-    /// seconds, so taking the longer of the two never retries early. Null when
-    /// neither says.
-    /// </summary>
+    /// <summary>The longer of Retry-After and the body's "try again in" duration, so a rounded header never retries early.</summary>
     internal static TimeSpan? RetryHint(RetryConditionHeaderValue? header, string body, DateTimeOffset now)
     {
         var fromHeader = header?.Delta ?? (header?.Date is { } date ? date - now : null);
@@ -139,8 +127,7 @@ public sealed partial class OpenAiCompatibleChatClient : ILlmClient
         {
             var obj = new JsonObject { ["role"] = m.Role };
 
-            // OpenAI's shape wants content present even when the assistant only
-            // called tools; null is accepted, a missing key is not everywhere.
+            // Some providers require content to be present, even as null, on a tool-call turn.
             obj["content"] = m.Content;
 
             if (m.ToolCalls is { Count: > 0 })

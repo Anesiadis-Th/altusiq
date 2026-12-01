@@ -1,4 +1,3 @@
-// The one label style in the app. Use it everywhere so the UI reads as one system.
 export function MicroLabel({
   children,
   className = "",

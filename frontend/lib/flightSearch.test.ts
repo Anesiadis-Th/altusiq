@@ -34,13 +34,11 @@ describe("searchAircraft", () => {
 
   it("translates an IATA flight number to its ICAO callsign", () => {
     const fleet = [plane({ icao24: "4ca1fa", callsign: "SAS4787" })];
-    // The boarding pass says SK4787, the radio says SAS4787.
     expect(labels(searchAircraft(fleet, "SK4787"))).toEqual(["SAS4787"]);
   });
 
   it("strips leading zeros from the flight number", () => {
     const fleet = [plane({ icao24: "4ca1fa", callsign: "SAS34" })];
-    // SK0034 flies as SAS34, not SAS0034.
     expect(labels(searchAircraft(fleet, "SK0034"))).toEqual(["SAS34"]);
   });
 
@@ -54,7 +52,6 @@ describe("searchAircraft", () => {
       plane({ icao24: "3c6444", callsign: "DLH400" }),
       plane({ icao24: "3c4b26", callsign: "GEC8260" }),
     ];
-    // LH maps to both DLH (passenger) and GEC (Lufthansa Cargo).
     expect(labels(searchAircraft(fleet, "LH400"))).toEqual(["DLH400"]);
     expect(labels(searchAircraft(fleet, "LH8260"))).toEqual(["GEC8260"]);
   });
@@ -68,7 +65,6 @@ describe("searchAircraft", () => {
     const fleet = [
       plane({ icao24: "4ca1fa", callsign: "SAS4787", on_ground: true }),
     ];
-    // Grounded planes are not drawn, so the camera would land on nothing.
     expect(searchAircraft(fleet, "SAS4787")).toEqual([]);
   });
 
@@ -91,7 +87,6 @@ describe("searchAircraft", () => {
       plane({ icao24: "000001", callsign: "4CA1FA99" }),
     ];
     const results = searchAircraft(fleet, "4CA1FA");
-    // The callsign match wins; the hex match falls back to its hex label.
     expect(labels(results)).toEqual(["4CA1FA99", "4CA1FA"]);
   });
 

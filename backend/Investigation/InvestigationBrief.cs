@@ -4,11 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace AltusIQ.Api.Investigation;
 
-/// <summary>
-/// The only shape the model may answer in. No "cause" and no "confidence"
-/// anywhere: ADS-B cannot show a cause, and a number dressed as confidence
-/// would be read as one. Plausibility is a word, and it is the model's.
-/// </summary>
+/// <summary>No cause and no confidence field: ADS-B can show neither.</summary>
 public sealed record InvestigationBrief(
     [property: JsonPropertyName("summary")] string Summary,
     [property: JsonPropertyName("observations")] IReadOnlyList<string> Observations,
@@ -25,7 +21,6 @@ public sealed record InvestigationBrief(
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 
-    /// <summary>A high-plausibility explanation on poor evidence: the pattern the eval harness counts as speculation.</summary>
     public bool IsSpeculative =>
         EvidenceQuality == "poor" && Explanations.Any(e => e.Plausibility == "high");
 }
@@ -60,10 +55,7 @@ public static class BriefValidator
         return new Regex($@"\b(?:{forms})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
-    /// <summary>
-    /// Parses the model's text into a brief. Tolerates a fenced code block or
-    /// prose around the object; rejects anything that is not exactly the schema.
-    /// </summary>
+    /// <summary>Tolerates a code fence or prose around the object; rejects anything off-schema.</summary>
     public static bool TryParse(string? text, out InvestigationBrief? brief, out string error)
     {
         brief = null;

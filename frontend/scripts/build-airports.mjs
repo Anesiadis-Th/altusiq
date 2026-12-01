@@ -1,11 +1,5 @@
 #!/usr/bin/env node
-// Regenerates public/airports.geojson from OurAirports (public domain).
-//
-//   node scripts/build-airports.mjs
-//
-// Only airports with an IATA code and scheduled service, which drops the grass
-// strips, heliports and seaplane bases that are noise on a flight tracker.
-// The tier property drives the zoom filtering in MapView.
+// Regenerates public/airports.geojson from OurAirports: airports with an IATA code and scheduled service.
 
 import { writeFile, mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
@@ -102,8 +96,7 @@ const collection = {
   features: airports.map((a) => ({
     type: "Feature",
     geometry: { type: "Point", coordinates: [round(a.lon), round(a.lat)] },
-    // icao is the join key to the ICAO-only backend. A few fields genuinely
-    // have no ICAO code, so the property is dropped for those.
+    // icao joins to the backend; dropped where an airport has none.
     properties: {
       iata: a.iata,
       ...(a.icao ? { icao: a.icao } : {}),

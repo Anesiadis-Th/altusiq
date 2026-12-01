@@ -95,8 +95,7 @@ export default function FlightMap() {
     closePanel();
   }
 
-  // Fly to the event's last known position. The engine wins if the aircraft is
-  // still on the live map, otherwise MapView falls back to the given fix.
+  // MapView prefers the live position and falls back to this fix.
   function handleSelectEvent(event: AnomalyEventSummary) {
     setSelectedEventId(event.id);
     if (event.last_longitude == null || event.last_latitude == null) return;
@@ -114,8 +113,7 @@ export default function FlightMap() {
     setSelectedFlightId(null);
   }
 
-  // The dynamic() above already owns that module. Importing it again just warms
-  // the chunk early, next to the two queries it would otherwise wait behind.
+  // Warms the chunk dynamic() already owns.
   function handleAnalyticsHover() {
     void import("@/components/analytics/AnalyticsContent");
     prefetchAnalytics(queryClient);
@@ -175,8 +173,7 @@ export default function FlightMap() {
         )}
       </div>
 
-      {/* Outside the panelRef group on purpose: it's full-screen, so the
-          rails' outside-click dismissal has nothing to act on. */}
+      {/* Outside the panelRef group: full-screen, so outside-click dismissal does not apply. */}
       {activePanel === "analytics" && (
         <AnalyticsShell onClose={closePanel}>
           <AnalyticsContent />
@@ -227,8 +224,7 @@ function TopBar({
   onAnalyticsClick,
   onAnalyticsHover,
 }: TopBarProps) {
-  // The rail is flush to the left edge, so the toolbar steps aside on sm+
-  // instead of sitting on top of it.
+  // The toolbar steps aside on sm+, where the rail is flush left.
   const railOpen = showSearch || showHistory || showEvents;
 
   return (

@@ -24,8 +24,6 @@ public class EventVisibilityTests
     [Fact]
     public void The_public_endpoint_hides_sensitive_events_by_default()
     {
-        // Same filter EventQueryService applies to both /api/events and
-        // /api/events/{id}; Events:ExposeSensitive defaults to false.
         var visible = Rows.AsQueryable().ApplyVisibility(new EventsSettings().ExposeSensitive).ToList();
 
         Assert.Equal(2, visible.Count);

@@ -10,7 +10,6 @@ internal sealed class FakeFlightWriter : IFlightWriter
     public IReadOnlyList<Flight> Persisted => _persisted;
     public int WriteCallCount { get; private set; }
 
-    /// <summary>Set to simulate the database being unavailable at flush time.</summary>
     public Exception? FailWith { get; set; }
 
     public Task WriteAsync(IReadOnlyList<Flight> flights, CancellationToken ct)

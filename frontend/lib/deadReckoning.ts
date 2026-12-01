@@ -106,8 +106,7 @@ export class DeadReckoningEngine {
     const result: SampledAircraft[] = [];
     const expired: string[] = [];
     for (const track of this.tracks.values()) {
-      // Evict only once unseen longer than the extrapolation window. One
-      // skipped poll (120s) fits inside it, so planes never flicker out.
+      // One skipped poll fits inside the window, so planes never flicker out.
       if ((nowMs - track.baseTimeMs) / 1000 > MAX_EXTRAPOLATE_S) {
         expired.push(track.icao24);
         continue;

@@ -92,8 +92,7 @@ builder.Services.Configure<EventsSettings>(
 builder.Services.AddSingleton<IAnomalyEventWriter, EfAnomalyEventWriter>();
 builder.Services.AddSingleton<EmergencySquawkDetector>();
 
-// Investigation: queue fed by the detector, drained by one background consumer.
-// Model calls never happen on the poll path (ADR-018).
+// Model calls never run on the poll path.
 builder.Services.Configure<LlmSettings>(
     builder.Configuration.GetSection("Llm"));
 builder.Services.AddSingleton<IInvestigationQueue, InvestigationQueue>();

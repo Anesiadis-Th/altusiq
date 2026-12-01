@@ -34,9 +34,7 @@ public class FlightIngestionService : IActiveTrackSource
         {
             var now = _timeProvider.GetUtcNow().UtcDateTime;
 
-            // Close when the plane vanishes from the global feed, never on bbox exit.
-            // Leaving the region isn't the end of a flight; closing there cuts the
-            // track off mid-air and dates ClosedAt to the crossing, not the landing.
+            // Close on disappearance from the global feed, never on leaving the region.
             var timedOut = _trails
                 .Where(kvp => (now - kvp.Value.LastSeen).TotalSeconds > _settings.GapThresholdSeconds)
                 .Select(kvp => kvp.Key)
@@ -102,8 +100,7 @@ public class FlightIngestionService : IActiveTrackSource
         if (updatedPoints.Count > _settings.MaxTrackPoints)
             updatedPoints.RemoveRange(0, updatedPoints.Count - _settings.MaxTrackPoints);
 
-        // Sticky on purpose: trimming old points must not erase that the aircraft
-        // was over the region, or a long-haul would stop qualifying mid-flight.
+        // Sticky: trimming old points must not disqualify a long-haul mid-flight.
         var regionPointCount = active.RegionPointCount + (IsInRegion(point) ? 1 : 0);
 
         return active with
@@ -158,9 +155,7 @@ public class FlightIngestionService : IActiveTrackSource
             if (!_trails.TryGetValue(icao, out var active))
                 continue;
 
-            // Same bar the old bbox-filtered dictionary applied, so the persisted
-            // flight population stays comparable. Corner-clipping overflights are
-            // dropped rather than stored at full global length.
+            // Drops corner-clipping overflights.
             if (active.RegionPointCount < 2)
                 continue;
 
@@ -182,15 +177,13 @@ public class FlightIngestionService : IActiveTrackSource
                 LastPosition = _geometryFactory.CreatePoint(
                     new Coordinate(last.Longitude, last.Latitude)),
                 LastAltitude = last.Altitude,
-                // LastAltitude reads as touchdown now that tracks run to landing,
-                // so it is no longer usable as a cruise proxy.
+                // LastAltitude is touchdown, not cruise.
                 MaxAltitude = active.TrackPoints.Max(p => p.Altitude),
                 TrackPoints = points
             });
         }
 
-        // Persist before forgetting. A throw here propagates to ProcessAsync, which
-        // leaves the trails in place so the next poll retries them.
+        // A throw leaves the trails in place, so the next poll retries them.
         await _writer.WriteAsync(flights, ct);
 
         foreach (var icao in icaos)
@@ -200,11 +193,6 @@ public class FlightIngestionService : IActiveTrackSource
             _logger.LogInformation("Persisted {Count} completed flights", flights.Count);
     }
 
-    /// <summary>
-    /// Keeps in-region fixes at full poll resolution, thins the rest. The out-of-region
-    /// leg is a straight cruise line, so it draws the same at 5-minute spacing for a
-    /// fraction of the jsonb.
-    /// </summary>
     private List<TrackPoint> ThinOutOfRegionPoints(List<TrackPoint> points)
     {
         if (points.Count < 3 || _settings.OutOfRegionPointIntervalSeconds <= _settings.MinPointIntervalSeconds)
@@ -216,8 +204,7 @@ public class FlightIngestionService : IActiveTrackSource
         {
             var point = points[i];
 
-            // Keeping the neighbours means the line crosses the boundary on the
-            // real track instead of cutting a chord across it.
+            // Keep boundary neighbours so the line crosses on the real track.
             if (IsInRegion(point) || IsInRegion(points[i - 1]) || IsInRegion(points[i + 1]))
             {
                 kept.Add(point);

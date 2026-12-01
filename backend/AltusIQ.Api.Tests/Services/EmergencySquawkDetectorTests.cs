@@ -68,12 +68,9 @@ public class EmergencySquawkDetectorTests
         Squawk = squawk
     };
 
-    // ---- the two-poll rule ----
-
     [Fact]
     public async Task One_poll_on_an_emergency_code_is_a_candidate_not_an_event()
     {
-        // Pilots dial through codes; a single poll on 7700 is not an episode.
         var h = new Harness();
         await h.Poll(Plane("7700"));
 
@@ -124,8 +121,6 @@ public class EmergencySquawkDetectorTests
         Assert.Empty(await h.Open());
     }
 
-    // ---- closing ----
-
     [Fact]
     public async Task Squawk_clearing_closes_the_event_with_LastSeenAt_from_the_last_fix()
     {
@@ -141,7 +136,6 @@ public class EmergencySquawkDetectorTests
         Assert.Equal(AnomalyEventStatus.Closed, evt.Status);
         Assert.Equal(lastFixAt, evt.LastSeenAt);
         Assert.Equal(h.Clock.GetUtcNow().UtcDateTime, evt.ClosedAt);
-        // Last position is the last fix on the code, not the fix that cleared it.
         Assert.Equal(61, evt.LastLatitude);
         Assert.Empty(await h.Open());
     }
@@ -154,7 +148,6 @@ public class EmergencySquawkDetectorTests
         await h.PollAfter(120, Plane("7700"));
         var lastFixAt = h.Clock.GetUtcNow().UtcDateTime;
 
-        // Absent, but inside the gap: still open.
         await h.PollAfter(h.Ingestion.GapThresholdSeconds);
         Assert.Equal(AnomalyEventStatus.Open, h.Writer.Single().Status);
         Assert.Single(await h.Open());
@@ -181,8 +174,6 @@ public class EmergencySquawkDetectorTests
         Assert.Single(h.Writer.Rows.Values, e => e.Status == AnomalyEventStatus.Closed);
         Assert.Single(h.Writer.Rows.Values, e => e.Status == AnomalyEventStatus.Open);
     }
-
-    // ---- identity and persistence ----
 
     [Fact]
     public async Task The_id_is_identical_when_the_same_confirm_is_replayed()
@@ -212,7 +203,6 @@ public class EmergencySquawkDetectorTests
         Assert.NotEqual(
             EmergencySquawkDetector.DeterministicId("abc123", at),
             EmergencySquawkDetector.DeterministicId("abc124", at));
-        // Case must not matter: trails key on the lower-cased icao24.
         Assert.Equal(
             EmergencySquawkDetector.DeterministicId("ABC123", at),
             EmergencySquawkDetector.DeterministicId("abc123", at));
@@ -251,8 +241,6 @@ public class EmergencySquawkDetectorTests
         await h.PollAfter(120, Plane("1200"));
         Assert.Equal(AnomalyEventStatus.Closed, h.Writer.Single().Status);
     }
-
-    // ---- evidence ----
 
     [Fact]
     public async Task Evidence_snapshot_contains_the_trail_at_confirm_and_at_close()
@@ -296,8 +284,6 @@ public class EmergencySquawkDetectorTests
     [Fact]
     public async Task A_missing_trail_still_produces_an_event()
     {
-        // Global events often have no ingestion trail worth the name; the event
-        // record itself is still evidence.
         var h = new Harness();
         await h.Poll(Plane("7700"));
         await h.PollAfter(120, Plane("7700"));
@@ -305,8 +291,6 @@ public class EmergencySquawkDetectorTests
         var evidence = ParseEvidence(h.Writer.Single());
         Assert.Equal(JsonValueKind.Null, evidence.GetProperty("at_confirm").ValueKind);
     }
-
-    // ---- sensitivity ----
 
     [Fact]
     public async Task Code_7500_is_marked_sensitive_and_the_others_are_not()
@@ -321,8 +305,6 @@ public class EmergencySquawkDetectorTests
         Assert.False(h.Writer.Rows.Values.Single(e => e.Squawk == "7600").Sensitive);
         Assert.False(h.Writer.Rows.Values.Single(e => e.Squawk == "7700").Sensitive);
     }
-
-    // ---- hand-off to the investigator ----
 
     [Fact]
     public async Task Closing_enqueues_the_event_once_the_row_is_written()

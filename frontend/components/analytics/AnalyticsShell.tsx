@@ -4,8 +4,7 @@ import { X } from "lucide-react";
 import { IconButton } from "@/components/ui/Button";
 import { MicroLabel } from "@/components/ui/Label";
 
-// Keep this eager. It is the frame and close button that have to be on screen
-// while the lazy content chunk inside it is still loading.
+// Eager: the frame must show while the lazy content loads.
 export default function AnalyticsShell({
   onClose,
   children,

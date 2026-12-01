@@ -38,13 +38,10 @@ const rotateExpression: mapboxgl.ExpressionSpecification = [
   0,
 ];
 
-// Fetched by Mapbox, never imported. As an import the 590 KB would land in the
-// map bundle and parse on the main thread before the first plane shows up.
+// Fetched by Mapbox, never imported, to keep 590 KB out of the map bundle.
 const AIRPORTS_URL = "/airports.geojson";
 
-// 4k dots at world zoom bury the aircraft and make the label collider crawl,
-// so reveal by tier: large hubs always, medium from z6, small from z8. Zoom
-// expressions in filters only evaluate at integer zooms, so tiers pop in.
+// Tiered by zoom: large hubs always, medium from z6, small from z8.
 const airportTierFilter: mapboxgl.FilterSpecification = [
   "<=",
   ["get", "tier"],
@@ -145,9 +142,7 @@ export default function MapView({
   const [lastSelected, setLastSelected] = useState<Aircraft | null>(null);
   const { data: liveTrack } = useActiveTrack(selectedIcao);
 
-  // A selected plane can miss a broadcast while its icon keeps dead-reckoning.
-  // Remembering the last one seen stops the panel flickering shut until the
-  // next poll.
+  // Remember the last broadcast so the panel does not flicker shut on a missed one.
   const live = selectedIcao
     ? (aircraft.find((a) => a.icao24 === selectedIcao) ?? null)
     : null;

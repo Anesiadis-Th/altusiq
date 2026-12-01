@@ -1,10 +1,6 @@
 namespace AltusIQ.Api.Models;
 
-/// <summary>
-/// A confirmed emergency-squawk episode for one aircraft. Deliberately not
-/// foreign-keyed to Flights: most of the globe never gets a Flights row, so the
-/// evidence is snapshotted into the event instead (ADR-018).
-/// </summary>
+/// <summary>No FK to Flights: most of the globe never gets a Flights row, so the evidence is snapshotted in.</summary>
 public class AnomalyEvent
 {
     public Guid Id { get; set; }
@@ -41,11 +37,7 @@ public class AnomalyEvent
     public int? LatencyMs { get; set; }
     public int? ModelCalls { get; set; }
 
-    /// <summary>
-    /// The investigation's inputs and outputs: tool outputs, tools called, the model's
-    /// raw reply and the tokens the groundedness check could not find. Used to audit
-    /// a brief or replay the event as an eval case. Not returned by the API.
-    /// </summary>
+    /// <summary>Audit and replay data. Not returned by the API.</summary>
     public string? InvestigationTraceJson { get; set; }
 
     public DateTime CreatedAt { get; set; }

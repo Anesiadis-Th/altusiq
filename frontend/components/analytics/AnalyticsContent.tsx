@@ -14,8 +14,7 @@ import { Legend } from "./ChartParts";
 
 export default function AnalyticsContent() {
   const { data, isLoading, error } = useAnalytics();
-  // isPending, not isError-checking: it clears on failure too, so a code table
-  // that never arrives falls back to raw ICAOs instead of pinning the skeleton.
+  // isPending clears on failure too, so missing codes fall back to raw ICAOs.
   const { data: codes, isPending: codesPending } = useAirportCodes();
 
   if (isLoading || codesPending) return <AnalyticsSkeleton />;
@@ -61,7 +60,6 @@ function Dashboard({
     ],
   }));
 
-  // No caption here. The airports card next to this one already names them.
   const routeRows: RankedRow[] = data.top_routes.map((route) => ({
     id: `${route.departure}-${route.arrival}`,
     label: `${airportLabel(codes, route.departure)} → ${airportLabel(codes, route.arrival)}`,

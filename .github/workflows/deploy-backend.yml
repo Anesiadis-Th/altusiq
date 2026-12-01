@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - master
-    # Docs never ship, so a README or ADR edit should not start this workflow at all. A push that touches docs AND code still runs: paths-ignore only skips when every changed file matches.
+    # Skipped only when every changed file is docs.
     paths-ignore:
       - "**/*.md"
       - "docs/**"

@@ -66,9 +66,7 @@ public class AltusIqDbContext(DbContextOptions<AltusIqDbContext> options) : DbCo
         {
             builder.HasKey(e => e.Id);
 
-            // No default: the detector derives the id from icao24 + confirm time
-            // so a retried write hits the same row. Never FK'd to Flights, since
-            // a global event usually has no Flights row at all.
+            // No default: the id is derived from icao24 and confirm time. No FK to Flights.
             builder.Property(e => e.Icao24).HasMaxLength(6).IsRequired();
             builder.Property(e => e.Callsign).HasMaxLength(8);
             builder.Property(e => e.OriginCountry).HasMaxLength(64);

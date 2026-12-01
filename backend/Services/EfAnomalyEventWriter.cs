@@ -14,7 +14,6 @@ public class EfAnomalyEventWriter : IAnomalyEventWriter
 
     public async Task UpsertAsync(AnomalyEvent anomalyEvent, CancellationToken ct)
     {
-        // Singleton detector, scoped DbContext: scope per write, as EfFlightWriter.
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AltusIqDbContext>();
 
@@ -26,8 +25,7 @@ public class EfAnomalyEventWriter : IAnomalyEventWriter
         }
         else
         {
-            // Only the detector-owned columns. The investigator writes its own
-            // columns on the same row and a late close must not blank them.
+            // Detector-owned columns only; the investigator writes the rest of the row.
             existing.Callsign = anomalyEvent.Callsign;
             existing.LastSeenAt = anomalyEvent.LastSeenAt;
             existing.ClosedAt = anomalyEvent.ClosedAt;

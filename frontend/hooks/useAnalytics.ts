@@ -16,8 +16,7 @@ export function useAnalytics() {
   return useQuery<Analytics>({ queryKey, queryFn: fetchAnalytics, staleTime });
 }
 
-// Called on hover, because the overlay is a lazy chunk and the request would
-// otherwise wait for it to download and mount first.
+// Called on hover so the request does not wait for the lazy chunk.
 export function prefetchAnalytics(client: QueryClient): void {
   void client.prefetchQuery({ queryKey, queryFn: fetchAnalytics, staleTime });
 }

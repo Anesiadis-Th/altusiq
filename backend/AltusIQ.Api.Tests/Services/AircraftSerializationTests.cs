@@ -5,8 +5,7 @@ namespace AltusIQ.Api.Tests.Services;
 
 public class AircraftSerializationTests
 {
-    // Same options Program.cs gives the SignalR JSON protocol. The broadcast is
-    // the Aircraft list serialised with these, so this is what the browser sees.
+    // The options Program.cs gives the SignalR JSON protocol.
     private static readonly JsonSerializerOptions HubOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
@@ -28,7 +27,6 @@ public class AircraftSerializationTests
 
         Assert.DoesNotContain("squawk", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("7700", json);
-        // The rest of the frontend Aircraft contract is untouched.
         Assert.Contains("\"icao24\":\"4b1806\"", json);
         Assert.Contains("\"last_contact\"", json);
     }

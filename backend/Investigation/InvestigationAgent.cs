@@ -7,14 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace AltusIQ.Api.Investigation;
 
-/// <summary>
-/// Runs one investigation: provider by provider, a tool loop of at most
-/// MaxToolSteps rounds, a validated brief, and a groundedness check. Falls
-/// back to single-shot mode when a model rejects tools, to the next provider on
-/// 429/5xx/timeout or invalid output after one retry, and to a deterministic
-/// brief when nothing is left. The same code path serves production and the
-/// eval harness; only ILlmClient and IInvestigationToolSource differ.
-/// </summary>
+/// <summary>Shared by production and the eval harness; only the LLM client and tool source differ.</summary>
 public sealed class InvestigationAgent
 {
     public const int ToolOutputCapBytes = 8 * 1024;
@@ -96,7 +89,7 @@ public sealed class InvestigationAgent
             FallbackReason(budgetSpent), null);
     }
 
-    /// <summary>Error text on a deterministic brief written because the call budget ran out. The eval harness matches on it.</summary>
+    /// <summary>The eval harness matches on this text.</summary>
     public const string BudgetSpentReason = "model call budget spent";
 
     private string FallbackReason(bool budgetSpent) =>
@@ -160,8 +153,6 @@ public sealed class InvestigationAgent
             {
                 transportRetries++;
 
-                // A per-minute token limit names its own wait. Retrying after
-                // only the call spacing hits the same limit and drops the provider.
                 if (ex.RetryAfter is { } retryAfter)
                 {
                     _logger.LogWarning(ex, "{Provider} failed ({Kind}), retrying once in {Seconds:0.#} s as asked",
@@ -181,9 +172,7 @@ public sealed class InvestigationAgent
                 return new ProviderOutcome(null, false);
             }
 
-            // The retry allowance is per call. The conversation grows every tool
-            // round, so a token limit can be hit again later in a run that the
-            // earlier retry already got past.
+            // One retry per call, not per run: the growing conversation can hit the token limit again.
             transportRetries = 0;
 
             inputTokens += response.InputTokens;
@@ -245,7 +234,6 @@ public sealed class InvestigationAgent
         return $"Event record:\n{record}\n\nTool outputs, gathered for you:\n{string.Join("\n\n", parts)}\n\nReply with only the JSON brief.";
     }
 
-    /// <summary>The event as the model sees it: detector fields plus the evidence point counts, no investigation columns.</summary>
     internal static string EventRecordJson(AnomalyEvent evt)
     {
         var evidence = ParseEvidence(evt.EvidenceJson);
@@ -298,7 +286,6 @@ public sealed class InvestigationAgent
         return output[..(ToolOutputCapBytes - TruncationMarker.Length)] + TruncationMarker;
     }
 
-    /// <summary>Per-investigation tool dispatch, call log and output cache, shared by both modes.</summary>
     private sealed class ToolRun
     {
         private readonly AnomalyEvent _evt;
@@ -314,7 +301,6 @@ public sealed class InvestigationAgent
 
         public IReadOnlyList<string> Calls => _calls;
 
-        /// <summary>Model calls across every provider tried, retries included.</summary>
         public int ModelCalls { get; set; }
         public IReadOnlyDictionary<string, string?> Outputs => _outputs;
 
@@ -359,7 +345,6 @@ public sealed class InvestigationAgent
             return output;
         }
 
-        /// <summary>Code-driven gathering for single-shot mode and the deterministic brief.</summary>
         public async Task GatherAllAsync(CancellationToken ct)
         {
             if (!_outputs.ContainsKey(ToolNames.GetTrail))
@@ -382,7 +367,6 @@ public sealed class InvestigationAgent
                 await ExecuteAsync(ToolNames.RecentFlights, "{}", ct);
         }
 
-        /// <summary>Live trail first; once the aircraft is gone, the evidence snapshot frozen at close or confirm.</summary>
         private async Task<string?> TrailAsync(string icao24, CancellationToken ct)
         {
             var live = await _tools.GetTrailAsync(icao24, ct);

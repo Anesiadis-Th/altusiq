@@ -112,8 +112,7 @@ export default function HourlyFlightsChart({
             ) : null,
           )}
 
-          {/* Strips, so a short bar is as easy to hit as a tall one. They run the
-              full height because only leaving the svg clears the hover. */}
+          {/* Full-height hit strips: only leaving the svg clears the hover. */}
           {data.map((d, i) => (
             <rect
               key={d.hour}

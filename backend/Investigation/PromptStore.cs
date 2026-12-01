@@ -1,10 +1,6 @@
 namespace AltusIQ.Api.Investigation;
 
-/// <summary>
-/// Loads backend/Prompts/investigate.vN.md. The version string is the file
-/// stem and is written onto every event the prompt produced, so a prompt
-/// change is visible in the data and in the eval results.
-/// </summary>
+/// <summary>The version is stored on every event, so any prompt change needs a new file.</summary>
 public sealed class PromptStore
 {
     public const string CurrentVersion = "investigate.v3";

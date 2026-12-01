@@ -1,7 +1,6 @@
 import { X } from "lucide-react";
 import { IconButton } from "./Button";
 
-// Docked flush to the left edge on sm+, an anchored overlay card on mobile.
 export const RAIL_WIDTH_CLASS = "sm:w-80";
 
 export function Rail({

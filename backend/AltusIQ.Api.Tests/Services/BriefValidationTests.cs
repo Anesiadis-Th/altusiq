@@ -95,12 +95,9 @@ public class BriefValidationTests
         Assert.Contains("ESSA", tokens);
         Assert.Contains("EKCH", tokens);
         Assert.Contains("11000", tokens);
-        // Decimal fractions are not figures the model could have invented on
-        // their own; "59.6519" is a coordinate, not the number 6519.
         Assert.DoesNotContain("6519", tokens);
         Assert.DoesNotContain("ICAO", tokens);
-        // A flight level is a figure: converting a tool's metres into FL350 is
-        // a claim the evidence did not make, so it must appear there to pass.
+        // A flight level is a figure, so FL350 must be in the evidence.
         Assert.Contains("350", tokens);
         Assert.DoesNotContain("000", tokens);
         Assert.DoesNotContain("12", tokens);
@@ -109,8 +106,7 @@ public class BriefValidationTests
     [Fact]
     public void A_typographic_space_inside_a_figure_joins_its_digit_groups()
     {
-        // Not a theory: xUnit 2.4 gives InlineData strings that differ only in
-        // non-ASCII whitespace the same test id and silently runs one of them.
+        // Not a theory: xUnit 2.4 gives InlineData strings that differ only in non-ASCII whitespace one test id.
         string[] texts =
         [
             @"held 11 277 m", // escaped, as brief.ToJson() writes it
@@ -124,8 +120,6 @@ public class BriefValidationTests
     [Fact]
     public void A_brief_quoting_a_grouped_figure_from_the_evidence_is_grounded()
     {
-        // gpt-oss-120b on the 7600 cruise case: the evidence said 11277 and the
-        // brief said "11 277 m" with U+202F, which used to fail as 202 and 277.
         Assert.True(BriefValidator.TryParse(
             """{"summary":"Held 11 277 m at cruise.","observations":[],"explanations":[],"unknowns":[],"evidence_quality":"good","recommended_follow_up":"x"}""",
             out var brief, out var error), error);
@@ -138,8 +132,6 @@ public class BriefValidationTests
     [Fact]
     public void A_comma_grouped_figure_is_one_number_in_the_brief_but_commas_in_evidence_still_separate()
     {
-        // The next live run wrote "11,277 m" with a comma and was flagged on 277.
-        // The trail row's "40,240" must stay two values, or 240 m/s would fail.
         var evidence = """{"first_altitude":11277,"trail":[[1754046600,13.56,58.17,11277,40,240]]}""";
 
         var result = GroundednessChecker.Check(
@@ -160,8 +152,6 @@ public class BriefValidationTests
     [Fact]
     public void Airport_bearing_runs_from_the_position_to_the_airport()
     {
-        // The tool description and the prompt both promise this direction; a
-        // brief that read it backwards put an aircraft on the wrong side of ESGG.
         var east = new AirportIndex.Airport("EAST", null, null, 0, 1);
         var south = new AirportIndex.Airport("SOUT", null, null, -1, 0);
         var index = new AirportIndex([east, south]);
@@ -197,19 +187,15 @@ public class BriefValidationTests
             Microsoft.Extensions.Options.Options.Create(new Models.LlmSettings { MaxCallsPerDay = 10, MinSecondsBetweenCalls = 3 }),
             clock);
 
-        // No previous call, so no wait.
         Assert.True(budget.TryReserve(out var first));
         Assert.Equal(TimeSpan.Zero, first);
 
-        // Immediately after the first call: the full spacing.
         Assert.True(budget.TryReserve(out var second));
         Assert.Equal(TimeSpan.FromSeconds(3), second);
 
-        // Spaced from the second call's scheduled time, which is 3 s from now.
         Assert.True(budget.TryReserve(out var third));
         Assert.Equal(TimeSpan.FromSeconds(6), third);
 
-        // The spacing has long passed: no wait.
         clock.Advance(TimeSpan.FromSeconds(60));
         Assert.True(budget.TryReserve(out var later));
         Assert.Equal(TimeSpan.Zero, later);

@@ -12,13 +12,11 @@ public class FlightIngestionServiceTests
 {
     private const string Icao = "abc123";
 
-    // The configured box is lon 4-32, lat 54-72. These two latitudes sit well
-    // inside and well outside it, so no test depends on edge precision.
+    // The region box spans lat 54-72; these sit well inside and well outside it.
     private const double InRegionLat = 60;
     private const double OutOfRegionLat = 45;
 
-    // Settings values are repeated in the assertions on purpose: changing one in
-    // appsettings should fail the suite and force a deliberate decision.
+    // Settings values are repeated in assertions on purpose, so changing one fails the suite.
     private sealed class Harness
     {
         public FakeFlightWriter Writer { get; } = new();
@@ -62,7 +60,6 @@ public class FlightIngestionServiceTests
         public Task<FlightTrackDto?> ActiveTrack(string icao = Icao) =>
             Service.GetActiveTrackAsync(icao, CancellationToken.None);
 
-        /// <summary>Idle past the gap threshold so any open flight closes.</summary>
         public Task Idle() => PollAfter(Settings.GapThresholdSeconds + 1);
     }
 
@@ -83,8 +80,6 @@ public class FlightIngestionServiceTests
             Heading = 180,
             VerticalRate = 0
         };
-
-    // ---- gap boundary: when one flight closes and the next opens ----
 
     [Fact]
     public async Task Flight_stays_open_at_exactly_the_gap_threshold()
@@ -115,8 +110,6 @@ public class FlightIngestionServiceTests
     [Fact]
     public async Task Two_consecutive_missed_polls_do_not_close_a_flight()
     {
-        // 120s polling against a 360s threshold. If the threshold ever drops back
-        // toward the poll interval, one absent poll fragments a real flight.
         var h = new Harness();
         await h.Poll(Plane());
         await h.PollAfter(30, Plane());
@@ -131,11 +124,7 @@ public class FlightIngestionServiceTests
     [Fact]
     public async Task A_continuously_reported_aircraft_is_never_treated_as_stale()
     {
-        // LastSeen tracks reports, LastRecordedAt tracks recorded fixes, and they
-        // are deliberately separate clocks. If the throttled path stops refreshing
-        // LastSeen, a plane still arriving in every poll gets closed and reopened,
-        // splitting one real flight across several rows. The interval is pushed
-        // past the gap threshold here so only the throttled path can keep it open.
+        // Interval past the gap threshold, so only the throttled path can keep the flight open.
         var h = new Harness(s =>
         {
             s.MinPointIntervalSeconds = 400;
@@ -170,8 +159,6 @@ public class FlightIngestionServiceTests
         Assert.Equal(4, flight.TrackPoints.Count);
     }
 
-    // ---- eligibility: which flights are worth persisting ----
-
     [Fact]
     public async Task Flight_with_two_in_region_fixes_is_persisted()
     {
@@ -201,8 +188,6 @@ public class FlightIngestionServiceTests
     [Fact]
     public async Task Overflight_that_never_enters_the_region_is_never_persisted()
     {
-        // The global poll sees ~10k aircraft. Persisting them all is ~100x the
-        // volume and blows the Supabase free tier.
         var h = new Harness();
         await h.Poll(Plane(lat: OutOfRegionLat));
         await h.PollAfter(30, Plane(lat: OutOfRegionLat));
@@ -216,9 +201,6 @@ public class FlightIngestionServiceTests
     [Fact]
     public async Task Region_fix_count_survives_the_MaxTrackPoints_trim()
     {
-        // Long-haul departure: the Scandinavian leg is trimmed out of the track
-        // entirely, but the flight must still qualify. If the counter is ever
-        // recomputed from TrackPoints instead of accumulated, this goes empty.
         var h = new Harness(s => s.MaxTrackPoints = 4);
 
         await h.Poll(Plane());
@@ -233,13 +215,9 @@ public class FlightIngestionServiceTests
         Assert.All(flight.TrackPoints, p => Assert.Equal(OutOfRegionLat, p.Latitude));
     }
 
-    // ---- what gets written ----
-
     [Fact]
     public async Task OpenedAt_and_ClosedAt_come_from_the_track_not_the_timeout()
     {
-        // ClosedAt must be the last fix, not the moment the gap expired, or every
-        // duration in the history panel is inflated by the gap threshold.
         var h = new Harness();
         await h.Poll(Plane());
         await h.PollAfter(30, Plane());
@@ -286,8 +264,6 @@ public class FlightIngestionServiceTests
         Assert.Equal(10, flight.LastPosition.X);
         Assert.Equal(4326, flight.LastPosition.SRID);
     }
-
-    // ---- capture rules ----
 
     [Fact]
     public async Task Fixes_closer_together_than_MinPointIntervalSeconds_are_not_recorded()
@@ -352,8 +328,6 @@ public class FlightIngestionServiceTests
         Assert.NotNull(await h.ActiveTrack("ABC123"));
     }
 
-    // ---- out-of-region thinning ----
-
     [Fact]
     public async Task In_region_fixes_survive_thinning_at_full_resolution()
     {
@@ -391,14 +365,9 @@ public class FlightIngestionServiceTests
             .Select(p => p.Timestamp - flight.TrackPoints[0].Timestamp)
             .ToArray();
 
-        // 0/30/60 in region at full resolution; 90 is the first fix past the
-        // boundary and is kept so the line does not cut a chord across it; 390 is
-        // the next fix a full OutOfRegionPointIntervalSeconds later; 660 is the
-        // last fix, always kept. 23 captured, 6 stored.
+        // In-region fixes, the first fix past the boundary, one per interval, then the last fix.
         Assert.Equal(new long[] { 0, 30, 60, 90, 390, 660 }, offsets);
     }
-
-    // ---- failure handling ----
 
     [Fact]
     public async Task A_failed_write_keeps_the_flight_in_memory_for_the_next_poll()

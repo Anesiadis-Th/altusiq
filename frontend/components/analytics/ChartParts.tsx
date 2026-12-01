@@ -19,7 +19,7 @@ export function ChartTooltip({
   );
 }
 
-// Identity rides the line key. Never colour the text with the series colour.
+// Never colour the text with the series colour.
 export function TooltipRow({
   keyClass,
   value,
@@ -62,7 +62,7 @@ export function Legend({
   );
 }
 
-// Every value a tooltip shows has to be reachable without a pointer too.
+// Every tooltip value must be reachable without a pointer.
 export function DataTable({
   caption,
   columns,
@@ -72,8 +72,7 @@ export function DataTable({
   columns: string[];
   rows: (string | number)[][];
 }) {
-  // sr-only goes on the wrapper, never the table. A display:table box sizes to
-  // its content and ignores the 1px clamp, so it renders full size and unhidden.
+  // sr-only on the wrapper: a table box ignores the 1px clamp.
   return (
     <div className="sr-only">
       <table>

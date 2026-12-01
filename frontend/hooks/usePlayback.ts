@@ -1,8 +1,7 @@
 import { useMemo, useRef, useState, useEffect } from "react";
 import { FlightTrack, PlaybackPosition, TrackPoint } from "@/types/flight";
 
-// Every flight replays in the same wall-clock window whatever its real length,
-// so nothing ever looks frozen. Speed multiplies this, not real time.
+// Every flight replays in the same window, so nothing looks frozen; speed multiplies it.
 const BASE_PLAYBACK_SECONDS = 30;
 
 export interface PlaybackState {
@@ -78,8 +77,7 @@ export function usePlayback(track: FlightTrack | null): PlaybackState {
   const reachedEndRef = useRef(false);
   const prevTrackIdRef = useRef<string | null>(null);
 
-  // Reset during render rather than in an effect, so the first frame of a new
-  // track never shows the old one's progress.
+  // Reset during render, not in an effect, so a new track never shows old progress.
   const currentTrackId = track?.id ?? null;
   if (currentTrackId !== prevTrackIdRef.current) {
     prevTrackIdRef.current = currentTrackId;

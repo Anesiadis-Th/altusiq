@@ -65,8 +65,6 @@ public class InvestigationAgentTests
         LastAltitude = 3000
     };
 
-    // ---- the happy path ----
-
     [Fact]
     public async Task Valid_output_is_stored_with_prompt_version_provider_model_tokens_and_latency()
     {
@@ -89,7 +87,6 @@ public class InvestigationAgentTests
         Assert.NotNull(result.Brief);
         Assert.Equal("fair", result.Brief!.EvidenceQuality);
 
-        // The stored JSON is the brief itself, the shape the UI reads.
         var stored = JsonDocument.Parse(result.ToStoredJson()!).RootElement;
         Assert.Equal("fair", stored.GetProperty("evidence_quality").GetString());
     }
@@ -106,8 +103,6 @@ public class InvestigationAgentTests
         Assert.Contains("\"squawk\":\"7700\"", first.Messages[1].Content);
         Assert.Equal(ToolNames.All, first.Tools!.Select(t => t.Name).ToList());
     }
-
-    // ---- invalid output ----
 
     [Fact]
     public async Task Invalid_JSON_is_retried_once_with_the_error_then_stored_as_invalid_output()
@@ -156,8 +151,6 @@ public class InvestigationAgentTests
         Assert.Equal("Why the code was set.", Assert.Single(result.Brief!.Unknowns));
     }
 
-    // ---- provider fallback ----
-
     [Fact]
     public async Task A_429_is_retried_once_then_moves_to_the_next_provider()
     {
@@ -171,15 +164,12 @@ public class InvestigationAgentTests
         Assert.Equal(InvestigationStatus.Completed, result.Status);
         Assert.Equal("openrouter", result.Provider);
         Assert.Equal(["groq", "groq", "openrouter"], h.Llm.Requests.Select(r => r.Provider.Name));
-        // ModelCalls counts every call across providers, failed ones included.
         Assert.Equal(3, result.ModelCalls);
     }
 
     [Fact]
     public async Task A_429_that_names_its_wait_is_retried_on_the_same_provider_after_that_wait()
     {
-        // Groq's per-minute token limit on the live 7600 case: "try again in
-        // 9.225s". Retrying after the 3 s call spacing hit the limit again.
         var h = new Harness();
         h.Llm.ThenRateLimited(TimeSpan.FromSeconds(9)).ThenBrief(FakeLlmClient.ValidBrief);
 
@@ -199,7 +189,6 @@ public class InvestigationAgentTests
     [Fact]
     public async Task A_429_asking_for_longer_than_the_cap_moves_straight_to_the_next_provider()
     {
-        // A daily limit asks for minutes or hours; waiting would stall the queue.
         var h = new Harness();
         h.Llm.ThenRateLimited(TimeSpan.FromMinutes(7)).ThenBrief(FakeLlmClient.ValidBrief);
 
@@ -212,8 +201,6 @@ public class InvestigationAgentTests
     [Fact]
     public async Task The_retry_allowance_is_per_call_so_a_later_429_is_retried_too()
     {
-        // The conversation grows each tool round, so a token limit can be hit
-        // again after an earlier retry got through.
         var h = new Harness();
         h.Llm.ThenToolCall(ToolNames.GetTrail, """{"icao24":"abc123"}""")
              .ThenThrow(LlmFailureKind.RateLimited, 429)
@@ -252,7 +239,6 @@ public class InvestigationAgentTests
         Assert.Equal(InvestigationStatus.Uninvestigated, result.Status);
         Assert.Null(result.Provider);
         Assert.Equal("no provider produced a brief", result.Error);
-        // Each provider was tried twice (one retry), and all four calls are counted.
         Assert.Equal(4, result.ModelCalls);
         Assert.NotNull(result.Brief);
         Assert.Contains("no model was consulted", result.Brief!.Summary);
@@ -260,22 +246,20 @@ public class InvestigationAgentTests
         Assert.Contains(result.Brief.Observations, o => o.Contains("ESSA"));
         Assert.Contains(result.Brief.Observations, o => o.Contains("FG"));
         Assert.True(result.Grounded, string.Join(",", result.UnsupportedTokens));
-        // Code gathered every tool before writing.
         Assert.Contains(ToolNames.GetTrail, result.ToolsCalled);
         Assert.Contains(ToolNames.GetMetar, result.ToolsCalled);
         Assert.Contains(ToolNames.GetRoute, result.ToolsCalled);
     }
 
     [Theory]
-    [InlineData(null)]                                                    // adsbdb has no route
-    [InlineData("""{"error":"get_route failed: HttpRequestException"}""")] // the route tool threw
-    [InlineData("""[1,2,3]""")]                                           // not an object
+    [InlineData(null)]
+    [InlineData("""{"error":"get_route failed: HttpRequestException"}""")]
+    [InlineData("""[1,2,3]""")]
     public async Task The_deterministic_brief_survives_a_missing_or_malformed_route(string? routeOutput)
     {
         var h = new Harness();
         h.Llm.Default = _ => throw new LlmException(LlmFailureKind.ServerError, "down", 503);
         h.Tools.Outputs[ToolNames.GetRoute] = routeOutput;
-        // The error object the tool loop writes when a tool throws; it has no station field.
         h.Tools.Outputs[ToolNames.GetMetar] = """{"error":"get_metar failed: TaskCanceledException"}""";
 
         var result = await h.Run();
@@ -311,8 +295,6 @@ public class InvestigationAgentTests
         Assert.Equal("Llm:Enabled is false", result.Error);
     }
 
-    // ---- single-shot mode ----
-
     [Fact]
     public async Task A_model_without_tool_calling_gets_every_tool_output_in_one_request()
     {
@@ -329,8 +311,6 @@ public class InvestigationAgentTests
         Assert.Contains("ESSA 011220Z", single.Messages[1].Content);
         Assert.Contains("### get_route", single.Messages[1].Content);
     }
-
-    // ---- the tool loop ----
 
     [Fact]
     public async Task The_loop_stops_at_six_tool_steps_then_asks_for_the_brief_without_tools()
@@ -393,8 +373,6 @@ public class InvestigationAgentTests
         Assert.Contains("4500", toolMessage.Content);
     }
 
-    // ---- groundedness ----
-
     [Fact]
     public async Task An_airport_code_absent_from_the_evidence_marks_the_brief_ungrounded_but_still_stores_it()
     {
@@ -423,8 +401,6 @@ public class InvestigationAgentTests
         Assert.Equal(["12500"], result.UnsupportedTokens);
     }
 
-    // ---- budget ----
-
     [Fact]
     public async Task The_daily_budget_stops_calls_at_40_and_resumes_the_next_UTC_day()
     {
@@ -441,7 +417,6 @@ public class InvestigationAgentTests
         Assert.Equal(40, h.Llm.Requests.Count);
         Assert.NotNull(spent.Brief);
 
-        // 12:00Z on 1 Aug plus 12 h is 00:00Z on 2 Aug: a fresh budget.
         h.Clock.Advance(TimeSpan.FromHours(12));
         var resumed = await h.Run();
         Assert.Equal(InvestigationStatus.Completed, resumed.Status);
@@ -460,8 +435,6 @@ public class InvestigationAgentTests
         Assert.Equal(InvestigationStatus.Uninvestigated, (await h.Run()).Status);
         Assert.Equal(3, h.Llm.Requests.Count);
     }
-
-    // ---- sensitivity ----
 
     [Fact]
     public async Task A_sensitive_event_is_skipped_without_any_tool_or_model_call()

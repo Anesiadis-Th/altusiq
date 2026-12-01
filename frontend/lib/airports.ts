@@ -1,5 +1,4 @@
-// ICAO to [IATA, name], from OurAirports. Fetched from public/ and never
-// imported, same rule as airports.geojson. See ADR-013.
+// ICAO to [IATA, name]. Fetched from public/, never imported.
 export type AirportCodes = Record<string, string[]>;
 
 export const AIRPORT_CODES_URL = "/airportCodes.json";

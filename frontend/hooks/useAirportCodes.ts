@@ -9,8 +9,7 @@ async function fetchAirportCodes(): Promise<AirportCodes> {
   return res.json();
 }
 
-// One retry, not the default three. The UI falls back to raw ICAO codes anyway,
-// and three backoffs would hold the panel on its skeleton for all of them.
+// One retry: the UI falls back to raw ICAO codes anyway.
 const options = {
   queryKey,
   queryFn: fetchAirportCodes,

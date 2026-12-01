@@ -2,7 +2,6 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useActivePanel } from "./useActivePanel";
 
-// Stand-ins for the open panel, the TopBar, and the map behind them.
 let panel: HTMLDivElement;
 let topBar: HTMLDivElement;
 let map: HTMLDivElement;
@@ -59,8 +58,6 @@ describe("useActivePanel", () => {
     expect(result.current.activePanel).toBeNull();
   });
 
-  // The bug this hook exists to prevent: Search and History share an anchor and
-  // a z-index, so both open renders one on top of the other.
   it("replaces the open panel instead of stacking a second one", () => {
     const { result } = setup();
     act(() => result.current.toggle("search"));
@@ -75,7 +72,6 @@ describe("useActivePanel", () => {
         const { result } = setup();
         act(() => result.current.toggle(first));
         act(() => result.current.toggle(second));
-        // A single value cannot represent two open panels, which is the point.
         expect(result.current.activePanel).toBe(first === second ? null : second);
       }
     }
@@ -112,8 +108,6 @@ describe("useActivePanel", () => {
       expect(result.current.activePanel).toBe("search");
     });
 
-    // Otherwise clicking Search while it is open closes it here and the
-    // button's own toggle reopens it.
     it("treats the TopBar as inside so its buttons keep working", () => {
       const { result } = setup();
       act(() => result.current.toggle("search"));
@@ -121,8 +115,6 @@ describe("useActivePanel", () => {
       expect(result.current.activePanel).toBe("search");
     });
 
-    // Events is a third rail on the same anchor as Search and History, so it
-    // must dismiss the same way or it would sit under the next one opened.
     it("closes the events rail when the click lands outside", () => {
       const { result } = setup();
       act(() => result.current.toggle("events"));
@@ -151,8 +143,6 @@ describe("useActivePanel", () => {
       expect(result.current.activePanel).toBe("history");
     });
 
-    // The analytics overlay covers the viewport, so a click that looks outside
-    // is really on its own scrim — dismissing there would close it on contact.
     it("ignores outside clicks while analytics is open", () => {
       const { result } = setup();
       act(() => result.current.toggle("analytics"));
@@ -172,7 +162,6 @@ describe("useActivePanel", () => {
       act(() => result.current.toggle("search"));
       pointerDownOn(map);
       expect(result.current.activePanel).toBeNull();
-      // A second stray click must not throw or resurrect anything.
       pointerDownOn(map);
       expect(result.current.activePanel).toBeNull();
     });
@@ -181,7 +170,7 @@ describe("useActivePanel", () => {
       const { result, unmount } = setup();
       act(() => result.current.toggle("search"));
       unmount();
-      // Would throw on a state update after unmount if listeners leaked.
+      // Throws on a state update after unmount if listeners leaked.
       pointerDownOn(map);
       pressKey("Escape");
     });

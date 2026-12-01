@@ -27,8 +27,7 @@ export function toFeatureCollection(
   };
 }
 
-// Aircraft move well under a pixel per frame, so rebuilding the whole GeoJSON
-// source at 60fps just saturates the main thread. 10fps looks the same.
+// Motion is sub-pixel per frame, so 10fps looks the same as 60 at a fraction of the cost.
 const RENDER_INTERVAL_MS = 100;
 
 export function startAircraftRenderLoop(

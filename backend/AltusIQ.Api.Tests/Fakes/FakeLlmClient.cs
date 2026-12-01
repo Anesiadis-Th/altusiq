@@ -2,11 +2,7 @@ using AltusIQ.Api.Llm;
 
 namespace AltusIQ.Api.Tests.Fakes;
 
-/// <summary>
-/// Scripted ILlmClient. Each scripted step answers one request, in order; once
-/// the script runs out, Default answers. A step may throw to simulate a 429,
-/// a 5xx or a timeout. Every request is recorded for assertions.
-/// </summary>
+/// <summary>Scripted steps answer requests in order; after that, Default answers.</summary>
 internal sealed class FakeLlmClient : ILlmClient
 {
     public const string ValidBrief =

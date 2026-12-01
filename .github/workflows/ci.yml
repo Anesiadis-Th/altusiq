@@ -18,8 +18,7 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      # Name the solution: backend/ holds both AltusIQ.sln and AltusIQ.Api.csproj,
-      # and a bare dotnet command there fails as ambiguous.
+      # Name the solution: a bare dotnet command in backend/ is ambiguous.
       - name: Restore
         run: dotnet restore AltusIQ.sln
         working-directory: backend
@@ -32,8 +31,7 @@ jobs:
         run: dotnet test AltusIQ.sln --configuration Release --no-build
         working-directory: backend
 
-      # Replay mode only: no model key exists in this job, so nothing leaves the
-      # runner. A failed replay expectation is a code regression and fails CI.
+      # Replay only: no model key exists here, and a failed expectation fails CI.
       - name: Replay eval
         run: dotnet run --project AltusIQ.Evals --configuration Release --no-build -- --results results
         working-directory: backend

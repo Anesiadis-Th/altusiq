@@ -4,8 +4,7 @@ import { Aircraft } from "@/types/aircraft";
 
 const METERS_PER_DEGREE_LAT = 111_320;
 
-// Duplicated from deadReckoning.ts on purpose. Changing them there should
-// break these tests and force a deliberate decision.
+// Duplicated on purpose, so changing them in deadReckoning.ts fails these tests.
 const CORRECTION_MS = 1_500;
 const MAX_EXTRAPOLATE_S = 150;
 
@@ -34,7 +33,6 @@ describe("advance", () => {
 
   it("moves due east on heading 90", () => {
     const { lon, lat } = advance(10, 0, 100, 90, 10);
-    // At the equator a degree of longitude is a full degree of latitude.
     expect(lon).toBeCloseTo(10 + 1000 / METERS_PER_DEGREE_LAT, 10);
     expect(lat).toBeCloseTo(0, 10);
   });
@@ -42,7 +40,6 @@ describe("advance", () => {
   it("compresses longitude with latitude", () => {
     const equator = advance(10, 0, 100, 90, 10);
     const north = advance(10, 60, 100, 90, 10);
-    // cos(60°) = 0.5, so the same distance spans twice the longitude.
     expect(north.lon - 10).toBeCloseTo((equator.lon - 10) / Math.cos(Math.PI / 3), 6);
   });
 });
@@ -70,9 +67,7 @@ describe("DeadReckoningEngine", () => {
     const engine = new DeadReckoningEngine();
     engine.ingest([plane({ icao24: "abc123", on_ground: true })], 0);
 
-    // Grounded aircraft are not drawn at all.
     expect(engine.sample(60_000)).toEqual([]);
-    // ...but they do not move either, so a direct lookup stays put.
     expect(engine.position("abc123", 60_000)).toEqual({
       longitude: 10,
       latitude: 60,
@@ -94,7 +89,7 @@ describe("DeadReckoningEngine", () => {
   });
 
   describe("correction blend", () => {
-    // Velocity null isolates the blend from forward motion.
+    // Null velocity isolates the blend from forward motion.
     function engineWithJump() {
       const engine = new DeadReckoningEngine();
       engine.ingest(
@@ -109,7 +104,6 @@ describe("DeadReckoningEngine", () => {
     }
 
     it("does not teleport when a new fix arrives", () => {
-      // Still rendered at the old position the instant the fix lands.
       expect(engineWithJump().position("abc123", 1_000)?.longitude).toBeCloseTo(
         10,
         10,
@@ -138,7 +132,6 @@ describe("DeadReckoningEngine", () => {
     }
 
     it("survives a single missed 120s poll", () => {
-      // One absent poll must not flicker the aircraft off the map.
       expect(engineWithOneTrack().sample(120_000)).toHaveLength(1);
     });
 
@@ -162,7 +155,6 @@ describe("DeadReckoningEngine", () => {
     it("keeps a track alive when it is seen again", () => {
       const engine = engineWithOneTrack();
       engine.ingest([plane({ icao24: "abc123" })], 120_000);
-      // The clock restarts from the new fix, not from first sight.
       expect(engine.sample(240_000)).toHaveLength(1);
     });
 

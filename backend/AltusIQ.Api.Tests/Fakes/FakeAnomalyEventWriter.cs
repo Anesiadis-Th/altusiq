@@ -7,11 +7,9 @@ internal sealed class FakeAnomalyEventWriter : IAnomalyEventWriter
 {
     private readonly Dictionary<Guid, AnomalyEvent> _rows = new();
 
-    /// <summary>What the "database" holds, keyed by id like the real upsert.</summary>
     public IReadOnlyDictionary<Guid, AnomalyEvent> Rows => _rows;
     public int WriteCallCount { get; private set; }
 
-    /// <summary>Set to simulate the database being unavailable.</summary>
     public Exception? FailWith { get; set; }
 
     public Task UpsertAsync(AnomalyEvent anomalyEvent, CancellationToken ct)
@@ -27,7 +25,7 @@ internal sealed class FakeAnomalyEventWriter : IAnomalyEventWriter
 
     public AnomalyEvent Single() => Assert.Single(_rows.Values);
 
-    // Snapshot on write, so a later in-memory mutation cannot masquerade as a persisted one.
+    // Snapshot on write, so a later mutation cannot pass as persisted.
     private static AnomalyEvent Clone(AnomalyEvent e) => new()
     {
         Id = e.Id,

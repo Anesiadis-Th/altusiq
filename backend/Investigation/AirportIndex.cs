@@ -3,11 +3,7 @@ using System.Text.Json;
 
 namespace AltusIQ.Api.Investigation;
 
-/// <summary>
-/// Backend copy of frontend/public/airports.geojson (OurAirports, public
-/// domain), embedded at build time. 4,034 points; a brute-force haversine
-/// over them is well under a millisecond and needs no index.
-/// </summary>
+/// <summary>Embedded copy of frontend/public/airports.geojson; brute force is fast enough at 4,034 points.</summary>
 public sealed class AirportIndex
 {
     public sealed record Airport(string Icao, string? Iata, string? Name, double Latitude, double Longitude);

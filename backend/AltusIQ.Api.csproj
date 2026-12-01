@@ -8,8 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Pinned, not 8.*: floating pulled EF Relational 8.0.28 while Npgsql pins
-         8.0.11, and the skew surfaces as MSB3277 in any project referencing this one. -->
+    <!-- Pinned to Npgsql's EF version; a floating 8.* causes MSB3277 in referencing projects. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
@@ -19,8 +18,7 @@
     <PackageReference Include="Serilog.AspNetCore" Version="8.*" />
   </ItemGroup>
 
-  <!-- This csproj sits at backend/ root, so the SDK globs every .cs beneath it,
-       test project included. Without these the API tries to compile the tests. -->
+  <!-- The SDK globs every file under backend/, so the test and eval projects are excluded. -->
   <ItemGroup>
     <Compile Remove="AltusIQ.Api.Tests/**" />
     <Content Remove="AltusIQ.Api.Tests/**" />
@@ -28,7 +26,6 @@
     <None Remove="AltusIQ.Api.Tests/**" />
   </ItemGroup>
 
-  <!-- Same isolation for the eval console project (ADR-018). -->
   <ItemGroup>
     <Compile Remove="AltusIQ.Evals/**" />
     <Content Remove="AltusIQ.Evals/**" />
@@ -37,11 +34,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Backend copy of frontend/public/airports.geojson (OurAirports, public domain)
-         for the nearest_airports tool. Embedded so the Docker image needs no extra files. -->
     <EmbeddedResource Include="Data/airports.geojson" LogicalName="airports.geojson" />
-    <!-- Prompts are read at runtime by version; copied next to the binary, and
-         flow to the test and eval outputs through the project reference. -->
+    <!-- Read at runtime by version; reaches the test and eval outputs through the project reference. -->
     <None Include="Prompts/*.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -3,10 +3,7 @@ using Microsoft.Extensions.Options;
 
 namespace AltusIQ.Api.Investigation;
 
-/// <summary>
-/// Counts model calls per UTC day across every provider. Free tiers are the
-/// whole cost model here, so the count is the budget, not a metric.
-/// </summary>
+/// <summary>Model calls per UTC day, across every provider.</summary>
 public sealed class LlmCallBudget
 {
     private readonly LlmSettings _settings;
@@ -29,14 +26,9 @@ public sealed class LlmCallBudget
         get { lock (_gate) { RollDay(); return _calls; } }
     }
 
-    /// <summary>Reserves one call if the day's budget allows it.</summary>
     public bool TryReserve() => TryReserve(out _);
 
-    /// <summary>
-    /// Reserves one call and returns how long to wait before making it. The wait is
-    /// measured from the previous call: the first call has none, and consecutive
-    /// calls are MinSecondsBetweenCalls apart.
-    /// </summary>
+    /// <summary>The wait is measured from the previous call; the first call has none.</summary>
     public bool TryReserve(out TimeSpan wait)
     {
         lock (_gate)
@@ -55,13 +47,11 @@ public sealed class LlmCallBudget
             }
 
             _calls++;
-            // Record when the call will actually be made, which is after the wait.
             _lastCallAt = now + wait;
             return true;
         }
     }
 
-    /// <summary>How long to wait before the next call honours MinSecondsBetweenCalls.</summary>
     public TimeSpan TimeUntilNextAllowed()
     {
         lock (_gate)

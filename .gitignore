@@ -1,12 +1,12 @@
-# .NET build artifacts (globbed: the test project nests its own bin/obj)
+# .NET build artifacts
 backend/**/bin/
 backend/**/obj/
 
-# Local config with secrets - never commit
+# Local secrets
 backend/appsettings.Development.json
 backend/.env
 
-# Eval harness output; nightly runs upload it as a workflow artifact instead
+# Eval harness output
 backend/AltusIQ.Evals/results/
 
 # macOS

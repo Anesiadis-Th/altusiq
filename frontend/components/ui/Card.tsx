@@ -14,7 +14,6 @@ export function Card({
   );
 }
 
-// `subtitle` is for what the title doesn't say: a denominator, a unit, a caveat.
 export function CardHeader({
   title,
   subtitle,

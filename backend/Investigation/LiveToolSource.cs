@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AltusIQ.Api.Investigation;
 
-/// <summary>Production tool source: ingestion trails, the embedded airport set, METAR, adsbdb and the Flights table.</summary>
 public sealed class LiveToolSource : IInvestigationToolSource
 {
     public const int MaxTrailPoints = 120;
@@ -99,10 +98,7 @@ public sealed class LiveToolSource : IInvestigationToolSource
 
 public static class TrailJson
 {
-    /// <summary>
-    /// Rows of [unix_ts, lon, lat, alt_m, heading, velocity_ms], thinned evenly.
-    /// 120 rows is ~5 KB, inside the tool cap with room for the header.
-    /// </summary>
+    /// <summary>Thinned to 120 rows (about 5 KB) to fit the 8 KB tool cap.</summary>
     public static string Compact(string icao24, string? callsign, IReadOnlyList<Models.Dtos.TrackPointDto> points, int max)
     {
         var thinned = Services.EmergencySquawkDetector.Thin(points, max);

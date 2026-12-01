@@ -113,8 +113,7 @@ public class FlightPollingService : BackgroundService
         _logger.LogInformation(
             "Received {Count} aircraft from OpenSky", aircraft.Count);
 
-        // Volume gauge for ADR-018: how many emergency codes a poll actually
-        // carries decides whether a second trigger type is ever worth building.
+        // Squawk volume per poll, the measurement ADR-018 waits on.
         _logger.LogInformation(
             "Emergency squawks this poll: 7500={Hijack} 7600={RadioFailure} 7700={Emergency}",
             aircraft.Count(a => a.Squawk == "7500"),
@@ -136,8 +135,7 @@ public class FlightPollingService : BackgroundService
             _logger.LogError(ex, "Flight ingestion failed");
         }
 
-        // After ingestion so the trail it snapshots includes this poll's fix.
-        // Own try/catch: the detector is a side feature and must never cost a poll.
+        // After ingestion so the snapshot includes this poll's fix; its own try/catch so it never costs a poll.
         try
         {
             await _squawkDetector.ProcessAsync(aircraft, cancellationToken);

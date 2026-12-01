@@ -7,7 +7,6 @@ public class RetryHintTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 24, 17, 48, 0, TimeSpan.Zero);
 
-    // The body Groq returned on the live 7600 case, organisation id removed.
     private const string GroqTpmBody =
         """{"error":{"message":"Rate limit reached for model `openai/gpt-oss-120b` in organization `org_x` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 5862, Requested 3368. Please try again in 9.225s. Need more tokens?","type":"tokens","code":"rate_limit_exceeded"}}""";
 

@@ -1,5 +1,4 @@
-// Ships eagerly as the fallback for the lazy content chunk, so keep the chart
-// and airport-table imports out of here.
+// Eager fallback for the lazy content: keep chart imports out.
 function Block({ className = "" }: { className?: string }) {
   return <div className={`animate-pulse rounded-control bg-raised ${className}`} />;
 }

@@ -30,8 +30,6 @@ export interface BriefExplanation {
   plausibility: "low" | "medium" | "high";
 }
 
-// The shape the backend validates before storing. Anything else in
-// `investigation` is ignored by the UI.
 export interface InvestigationBrief {
   summary: string;
   observations: string[];

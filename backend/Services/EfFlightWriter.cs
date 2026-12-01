@@ -17,7 +17,7 @@ public class EfFlightWriter : IFlightWriter
         if (flights.Count == 0)
             return;
 
-        // Singleton holding a scoped DbContext is the trap here, so scope per write.
+        // Singleton service, scoped DbContext: one scope per write.
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AltusIqDbContext>();
 

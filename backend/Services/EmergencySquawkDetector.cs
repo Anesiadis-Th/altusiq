@@ -8,19 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace AltusIQ.Api.Services;
 
-/// <summary>
-/// Turns emergency transponder codes seen across polls into AnomalyEvents.
-/// Runs after ingestion on the poll path, inside its own try/catch there, so it
-/// can never fail a poll. State is per icao24, keyed like the ingestion trails.
-///
-/// Rules (ADR-018):
-///  - first poll with 7500/7600/7700: candidate, nothing persisted;
-///  - second consecutive poll with the same code: confirmed, event opened;
-///  - the squawk absent for one poll, or the aircraft unseen longer than
-///    Ingestion:GapThresholdSeconds, closes the event;
-///  - the event id is derived from icao24 + confirmed-at unix seconds, so a
-///    retried write lands on the same row.
-/// </summary>
+/// <summary>Two consecutive polls on 7500, 7600 or 7700 open an event; the code clearing or the aircraft going unseen closes it.</summary>
 public sealed class EmergencySquawkDetector
 {
     public const string Hijack = "7500";
@@ -71,7 +59,6 @@ public sealed class EmergencySquawkDetector
         _logger = logger;
     }
 
-    /// <summary>Events currently open or awaiting a write. For tests and the health of the detector only.</summary>
     public async Task<IReadOnlyList<AnomalyEvent>> GetOpenEventsAsync(CancellationToken ct)
     {
         await _lock.WaitAsync(ct);
@@ -255,7 +242,7 @@ public sealed class EmergencySquawkDetector
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Keep it in memory; the next poll retries with the same id.
+            // Kept in memory; the next poll retries with the same id.
             _logger.LogError(ex, "Failed to persist event {EventId}, retrying next poll", evt.Id);
             state.PendingWrite = true;
         }
@@ -281,14 +268,12 @@ public sealed class EmergencySquawkDetector
         }
     }
 
-    /// <summary>Hands the id to the investigator once the row exists. Nothing on the poll path waits on it.</summary>
     private void OnEventClosed(AnomalyEvent evt, bool alreadyQueued)
     {
         if (!alreadyQueued)
             _queue.Enqueue(evt.Id);
     }
 
-    /// <summary>An event still open after Events:InvestigateOpenAfterMinutes is investigated as it stands.</summary>
     private void EnqueueIfLongOpen(SquawkState state, DateTime now)
     {
         if (state.Event is null || state.InvestigationQueued || state.PendingWrite)
@@ -332,7 +317,6 @@ public sealed class EmergencySquawkDetector
             Thin(track.TrackPoints, _events.MaxEvidencePoints));
     }
 
-    /// <summary>Evenly spaced subset keeping the first and last fix.</summary>
     internal static IReadOnlyList<TrackPointDto> Thin(IReadOnlyList<TrackPointDto> points, int max)
     {
         if (max < 2 || points.Count <= max)
@@ -347,7 +331,6 @@ public sealed class EmergencySquawkDetector
         return kept;
     }
 
-    /// <summary>Same icao24 and the same confirm second always give the same id.</summary>
     internal static Guid DeterministicId(string icao24, DateTime confirmedAtUtc)
     {
         var seconds = new DateTimeOffset(confirmedAtUtc, TimeSpan.Zero).ToUnixTimeSeconds();

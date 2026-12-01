@@ -3,7 +3,6 @@ using AltusIQ.Api.Models;
 
 namespace AltusIQ.Api.Investigation;
 
-/// <summary>Everything one investigation produced, in a shape both the store and the eval harness can read.</summary>
 public sealed record InvestigationResult(
     string Status,
     InvestigationBrief? Brief,
@@ -24,7 +23,6 @@ public sealed record InvestigationResult(
     public static InvestigationResult Skipped(string promptVersion) => new(
         InvestigationStatus.Skipped, null, false, [], promptVersion, null, null, 0, 0, 0, 0, [], new Dictionary<string, string?>(), "sensitive event", null);
 
-    /// <summary>What lands in InvestigationJson: the brief, or the rejection when there is none.</summary>
     public string? ToStoredJson()
     {
         if (Brief is not null)
@@ -36,11 +34,7 @@ public sealed record InvestigationResult(
         return JsonSerializer.Serialize(new { error = Error, raw = RawOutput });
     }
 
-    /// <summary>
-    /// What lands in InvestigationTraceJson: the data needed to audit the brief or
-    /// replay the event in the eval harness. Tool outputs are the exact strings the
-    /// model received, each already capped at 8 KB.
-    /// </summary>
+    /// <summary>Tool outputs are the exact strings the model received.</summary>
     public string? ToTraceJson()
     {
         if (Status == InvestigationStatus.Skipped)

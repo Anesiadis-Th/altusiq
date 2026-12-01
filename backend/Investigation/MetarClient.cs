@@ -3,10 +3,6 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace AltusIQ.Api.Investigation;
 
-/// <summary>
-/// aviationweather.gov METAR, no key needed, 100 requests a minute. Cached ten
-/// minutes per station, which is well under the issue interval anyway.
-/// </summary>
 public sealed class MetarClient
 {
     private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(10);
@@ -22,7 +18,7 @@ public sealed class MetarClient
         _logger = logger;
     }
 
-    /// <summary>Compact JSON of the latest report, or a JSON error object. Never throws.</summary>
+    /// <summary>Never throws; a failure comes back as a JSON error object.</summary>
     public async Task<string> GetMetarJsonAsync(string icao, CancellationToken ct)
     {
         var station = icao.Trim().ToUpperInvariant();

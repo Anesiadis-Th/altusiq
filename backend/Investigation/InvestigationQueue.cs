@@ -2,10 +2,6 @@ using System.Threading.Channels;
 
 namespace AltusIQ.Api.Investigation;
 
-/// <summary>
-/// The hand-off between the poll path and the investigator. The detector
-/// writes an id and moves on; InvestigationService reads at its own pace.
-/// </summary>
 public interface IInvestigationQueue
 {
     void Enqueue(Guid eventId);

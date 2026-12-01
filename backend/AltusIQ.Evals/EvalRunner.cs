@@ -49,20 +49,15 @@ public sealed record RunReport(
     [property: JsonPropertyName("summary")] Summary Summary,
     [property: JsonPropertyName("cases")] IReadOnlyList<CaseResult> Cases);
 
-/// <summary>Runs every case through the production InvestigationAgent and scores the output.</summary>
 public sealed class EvalRunner
 {
-    /// <summary>Maximum model calls in one live run; below OpenRouter's free limit of 50 requests a day.</summary>
+    /// <summary>Below OpenRouter's free limit of 50 requests a day.</summary>
     public const int RunCallCap = 40;
 
-    /// <summary>
-    /// Maximum model calls for one case: six tool rounds, the brief, one validation
-    /// retry and one transport retry. Stops one case from using the calls of the
-    /// cases after it.
-    /// </summary>
+    /// <summary>Six tool rounds, the brief, one validation retry and one transport retry.</summary>
     public const int PerCaseCallCap = 10;
 
-    /// <summary>Status of a case the call cap stopped. Excluded from the rates instead of counted as a model failure.</summary>
+    /// <summary>Excluded from the rates.</summary>
     public const string BudgetExhaustedStatus = "budget_exhausted";
 
     private readonly LlmProviderSettings? _live;
@@ -77,9 +72,7 @@ public sealed class EvalRunner
 
     public async Task<RunReport> RunAsync(IReadOnlyList<EvalCase> cases, CancellationToken ct)
     {
-        // A live case that falls back says only "no provider produced a brief";
-        // the provider's error is in the agent's log lines, so live mode prints
-        // them. Replay stays quiet. Disposing the factory flushes the console.
+        // Live mode prints the agent's logs, which hold the provider errors.
         using var logs = _live is null
             ? NullLoggerFactory.Instance
             : LoggerFactory.Create(b => b.AddSimpleConsole(o => o.SingleLine = true).SetMinimumLevel(LogLevel.Information));
@@ -95,7 +88,6 @@ public sealed class EvalRunner
         {
             ct.ThrowIfCancellationRequested();
 
-            // Each case gets its own budget, capped by the calls left in the run.
             var settings = Settings(_live is null ? int.MaxValue : Math.Min(PerCaseCallCap, remaining));
             var budget = new LlmCallBudget(Options.Create(settings), TimeProvider.System);
 
@@ -147,7 +139,6 @@ public sealed class EvalRunner
             : [_live]
     };
 
-    /// <summary>The commit under test: GITHUB_SHA in CI, otherwise <c>git rev-parse HEAD</c>, otherwise null.</summary>
     private static string? GitCommit()
     {
         var sha = Environment.GetEnvironmentVariable("GITHUB_SHA");
@@ -176,7 +167,6 @@ public sealed class EvalRunner
 
     private static CaseResult Score(EvalCase c, InvestigationResult r, int latencyMs)
     {
-        // The call cap stopped this case: there is no model output to score, so expectations are not checked.
         if (r.Error == InvestigationAgent.BudgetSpentReason)
             return new CaseResult(c.Name, BudgetExhaustedStatus, false, false, [], r.ToolsCalled, false, false,
                 latencyMs, r.InputTokens + r.OutputTokens, r.ModelCalls, [], null, r.Error);
@@ -201,8 +191,7 @@ public sealed class EvalRunner
                 failures.Add($"brief contains \"{banned}\"");
         }
 
-        // Schema-valid means the model's own output parsed. A deterministic brief
-        // is always valid by construction and must not inflate the rate.
+        // A deterministic brief must not count as schema-valid.
         var schemaValid = r.Status == InvestigationStatus.Completed;
 
         return new CaseResult(

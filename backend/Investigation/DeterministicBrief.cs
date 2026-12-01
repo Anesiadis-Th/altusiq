@@ -4,12 +4,7 @@ using AltusIQ.Api.Models;
 
 namespace AltusIQ.Api.Investigation;
 
-/// <summary>
-/// The brief written when no model runs: every provider failed, the daily
-/// budget is spent, or Llm:Enabled is false. Assembled by code from the tool
-/// outputs. It states facts and lists unknowns; it never offers a hypothesis,
-/// because code has no basis to.
-/// </summary>
+/// <summary>Assembled by code when no model runs. States facts only, never a hypothesis.</summary>
 public static class DeterministicBrief
 {
     public static InvestigationBrief Build(AnomalyEvent evt, IReadOnlyDictionary<string, string?> toolOutputs)
@@ -78,8 +73,7 @@ public static class DeterministicBrief
             unknowns.Add("Weather near the last fix: no METAR was fetched.");
         }
 
-        // When the route tool returns nothing or throws, the tool loop stores an
-        // object without origin and destination, so both are checked before use.
+        // A failed lookup is stored as an error object with neither field.
         if (TryParse(toolOutputs, ToolNames.GetRoute, out var route)
             && Nested(route, "origin", "icao") is { } origin
             && Nested(route, "destination", "icao") is { } destination)

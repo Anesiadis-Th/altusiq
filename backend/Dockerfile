@@ -7,8 +7,7 @@ WORKDIR /src
 COPY ["AltusIQ.Api.csproj", "."]
 RUN dotnet restore AltusIQ.Api.csproj
 COPY . .
-# Name the project explicitly: backend/ also holds AltusIQ.sln, and a bare
-# publish errors out as ambiguous. The runtime image never wants the tests.
+# Name the project: a bare publish is ambiguous next to AltusIQ.sln.
 RUN dotnet publish AltusIQ.Api.csproj -c Release -o /app/publish
 
 FROM base AS final

@@ -1,4 +1,3 @@
-// One height, one radius, one set of states for every control in the app.
 
 export const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500";
@@ -32,7 +31,6 @@ export function IconButton({
   );
 }
 
-// Segmented toolbar: one surface with hairline dividers, not N floating pills.
 export function ControlGroup({
   children,
   className = "",

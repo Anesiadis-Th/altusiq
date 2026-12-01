@@ -11,7 +11,6 @@ namespace AltusIQ.Api.Tests.Services;
 
 public class InvestigationServiceTests
 {
-    /// <summary>The whole pipeline minus HTTP and the database: detector, queue, consumer, agent.</summary>
     private sealed class Pipeline
     {
         public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 8, 1, 12, 0, 0, TimeSpan.Zero));
@@ -53,7 +52,6 @@ public class InvestigationServiceTests
         {
             Clock.Advance(TimeSpan.FromSeconds(seconds));
             await Detector.ProcessAsync(aircraft, CancellationToken.None);
-            // The fake writer stands in for the table the consumer reads from.
             foreach (var (id, row) in Writer.Rows)
                 Store.Rows[id] = row;
         }
@@ -85,8 +83,6 @@ public class InvestigationServiceTests
     {
         var p = new Pipeline();
 
-        // Confirm, hold through several polls, close. The clock moves 10 minutes
-        // and nothing on the poll path touches the model.
         await p.PollAfter(0, Plane("7700"));
         await p.PollAfter(120, Plane("7700"));
         await p.PollAfter(120, Plane("7700"));
@@ -97,7 +93,6 @@ public class InvestigationServiceTests
         Assert.Empty(p.Tools.Calls);
         Assert.Equal(InvestigationStatus.Pending, p.Writer.Single().InvestigationStatus);
 
-        // Only when the consumer gets its turn does anything leave the process.
         Assert.Equal(1, await p.DrainAsync());
 
         Assert.NotEmpty(p.Llm.Requests);
@@ -128,7 +123,6 @@ public class InvestigationServiceTests
         var root = trace.RootElement;
         Assert.Equal(2, root.GetProperty("model_calls").GetInt32());
         Assert.Contains(ToolNames.GetMetar, root.GetProperty("tools_called").EnumerateArray().Select(t => t.GetString()));
-        // The stored output is the exact string passed to the model.
         Assert.Contains("FG", root.GetProperty("tool_outputs").GetProperty(ToolNames.GetMetar).GetString());
         Assert.Contains("ESSA", root.GetProperty("raw_output").GetString());
     }
@@ -146,8 +140,6 @@ public class InvestigationServiceTests
         Assert.Null(row.InvestigationTraceJson);
         Assert.Null(row.ModelCalls);
     }
-
-    // ---- startup sweep ----
 
     private static AnomalyEvent Leftover(string status, string investigation, DateTime createdAt) => new()
     {
@@ -175,7 +167,6 @@ public class InvestigationServiceTests
 
         Assert.Equal(0, queued);
         Assert.Equal(AnomalyEventStatus.Closed, orphan.Status);
-        // ClosedAt is the last fix on the code, not the time of the sweep.
         Assert.Equal(orphan.LastSeenAt, orphan.ClosedAt);
     }
 
@@ -205,7 +196,6 @@ public class InvestigationServiceTests
     {
         var p = new Pipeline();
 
-        // An event confirmed after startup and still open.
         await p.PollAfter(0, Plane("7700"));
         await p.PollAfter(120, Plane("7700"));
 

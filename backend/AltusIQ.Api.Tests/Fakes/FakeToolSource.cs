@@ -2,7 +2,6 @@ using AltusIQ.Api.Investigation;
 
 namespace AltusIQ.Api.Tests.Fakes;
 
-/// <summary>Recorded tool outputs keyed by tool name; null means the source had nothing.</summary>
 internal sealed class FakeToolSource : IInvestigationToolSource
 {
     public const string NearestEssa =

@@ -19,8 +19,7 @@ export function niceAxis(
   return { max, ticks };
 }
 
-// Lines only. Bars and columns encode magnitude as length, so they have to keep
-// a zero baseline and want niceAxis instead.
+// Lines only: bars and columns need a zero baseline (niceAxis).
 export function niceRange(
   min: number,
   max: number,
@@ -73,8 +72,7 @@ export function formatCount(value: number): string {
   return value.toLocaleString("en-US");
 }
 
-// Day buckets parse as UTC midnight, so rendering one in the viewer's zone
-// shifts the label a day west of Greenwich.
+// Day buckets are UTC midnight; a local zone would shift the label a day west.
 export function formatUtcDay(
   date: string,
   month: "short" | "long" = "short",

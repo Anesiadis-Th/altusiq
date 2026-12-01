@@ -1,11 +1,6 @@
 namespace AltusIQ.Api.Investigation;
 
-/// <summary>
-/// The five facts the investigator can ask for. Each returns a JSON string, or
-/// null when the source has nothing. The agent caps every output at 8 KB, so
-/// implementations keep their shapes compact. Live in production, recorded in
-/// the eval harness and tests.
-/// </summary>
+/// <summary>Each method returns compact JSON, or null when the source has nothing.</summary>
 public interface IInvestigationToolSource
 {
     Task<string?> GetTrailAsync(string icao24, CancellationToken ct);

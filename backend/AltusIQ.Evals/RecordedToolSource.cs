@@ -3,7 +3,6 @@ using AltusIQ.Api.Investigation;
 
 namespace AltusIQ.Evals;
 
-/// <summary>Tool outputs recorded in the case file. Nothing leaves the process.</summary>
 public sealed class RecordedToolSource : IInvestigationToolSource
 {
     private readonly IReadOnlyDictionary<string, JsonElement?> _outputs;

@@ -2,7 +2,6 @@ using AltusIQ.Api.Services;
 
 namespace AltusIQ.Api.Background;
 
-// Keeps /api/analytics a memory read for everyone who asks for it.
 public class AnalyticsCacheWarmer(
     IServiceScopeFactory scopeFactory,
     ILogger<AnalyticsCacheWarmer> logger) : BackgroundService
@@ -58,7 +57,6 @@ public class AnalyticsCacheWarmer(
         }
         catch (Exception ex)
         {
-            // The old entry stays until it expires, then a reader recomputes it.
             logger.LogError(ex, "Analytics cache refresh failed");
         }
     }

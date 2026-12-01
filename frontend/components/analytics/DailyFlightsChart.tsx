@@ -20,8 +20,7 @@ export default function DailyFlightsChart({ data }: { data: FlightsPerDay[] }) {
   const plotW = Math.max(0, width - PAD_L - PAD_R);
   const height = PAD_T + PLOT_H + AXIS_H;
 
-  // Cropped axis, not zero-based. Daily volume barely moves, so a zero baseline
-  // draws a flat line and hides the weekly rhythm. See ADR-013.
+  // Cropped axis on purpose: a zero baseline flattens the weekly rhythm.
   const counts = data.map((d) => d.count);
   const { min, max, ticks } = niceRange(
     Math.min(...counts),

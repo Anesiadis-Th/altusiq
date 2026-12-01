@@ -4,7 +4,6 @@ using AltusIQ.Api.Models;
 
 namespace AltusIQ.Evals;
 
-/// <summary>One fixture in cases/*.json: an event, what every tool returned, and what we expect.</summary>
 public sealed class EvalCase
 {
     [JsonPropertyName("name")] public required string Name { get; set; }
@@ -105,7 +104,6 @@ public sealed class Replay
     [JsonPropertyName("steps")] public List<ReplayStep> Steps { get; set; } = [];
 }
 
-/// <summary>Either a round of tool calls or a final content reply.</summary>
 public sealed class ReplayStep
 {
     [JsonPropertyName("tool_calls")] public List<ReplayToolCall>? ToolCalls { get; set; }

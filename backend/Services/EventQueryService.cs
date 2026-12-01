@@ -89,11 +89,6 @@ public class EventQueryService(AltusIqDbContext db, IOptions<EventsSettings> set
 
 public static class EventVisibility
 {
-    /// <summary>
-    /// The one rule the public API applies: 7500 rows stay out unless
-    /// Events:ExposeSensitive is on. Kept as a queryable filter so it runs in
-    /// SQL and can be tested against a plain list.
-    /// </summary>
     public static IQueryable<AnomalyEvent> ApplyVisibility(
         this IQueryable<AnomalyEvent> events, bool exposeSensitive) =>
         exposeSensitive ? events : events.Where(e => !e.Sensitive);

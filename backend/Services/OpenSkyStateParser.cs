@@ -5,17 +5,13 @@ namespace AltusIQ.Api.Services;
 
 internal record ParsedStates(IReadOnlyList<Aircraft> Aircraft, int Skipped);
 
-/// <summary>
-/// Turns an OpenSky /states/all body into aircraft, dropping rows it cannot use
-/// rather than letting one bad row throw away the whole poll.
-/// </summary>
+/// <summary>Drops unusable rows rather than failing the whole poll.</summary>
 internal static class OpenSkyStateParser
 {
     // Highest required index is 11 (vertical_rate), so anything shorter is unusable.
     private const int RequiredStateFields = 12;
 
-    // squawk sits at index 14. Older or trimmed rows stop at 12 and still parse,
-    // with a null squawk.
+    // Rows that stop at index 12 still parse, with a null squawk.
     private const int SquawkIndex = 14;
 
     internal static ParsedStates Parse(string json)
@@ -23,9 +19,7 @@ internal static class OpenSkyStateParser
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
-        // OpenSky sends "states": null when nothing matches. Any other non-array
-        // shape is a broken response and is left to throw: a poll that quietly
-        // returns zero aircraft would blank the map and still report healthy.
+        // null means no matches; any other non-array shape throws rather than blank the map.
         if (!root.TryGetProperty("states", out var states)
             || states.ValueKind == JsonValueKind.Null)
             return new ParsedStates([], 0);

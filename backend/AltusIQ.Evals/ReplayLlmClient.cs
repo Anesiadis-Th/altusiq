@@ -3,10 +3,7 @@ using AltusIQ.Api.Llm;
 
 namespace AltusIQ.Evals;
 
-/// <summary>
-/// Plays a recorded model response back, step by step. A case with no recording
-/// behaves like a provider that is down, which exercises the deterministic path.
-/// </summary>
+/// <summary>A case with no recording behaves like a provider that is down.</summary>
 public sealed class ReplayLlmClient : ILlmClient
 {
     private readonly Queue<ReplayStep> _steps;
@@ -26,8 +23,7 @@ public sealed class ReplayLlmClient : ILlmClient
         if (_steps.Count == 0 && _last is null)
             throw new LlmException(LlmFailureKind.ServerError, "no recorded response for this case", 503);
 
-        // Past the end of the script, repeat the final step: that is what a
-        // validation retry would see from a model that does not change its mind.
+        // Past the end, repeat the last step, as a model that does not change its mind would.
         var step = _steps.Count > 0 ? _steps.Dequeue() : _last!;
         _last = step;
 
