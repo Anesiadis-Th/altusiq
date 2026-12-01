@@ -202,6 +202,45 @@ public class InvestigationAgentTests
     }
 
     [Fact]
+    public async Task A_rate_limit_is_retried_again_while_the_provider_keeps_naming_a_wait()
+    {
+        var h = new Harness(s => s.Providers.RemoveAt(1));
+        h.Llm.ThenRateLimited(TimeSpan.FromSeconds(1))
+             .ThenRateLimited(TimeSpan.FromSeconds(3.6375))
+             .ThenBrief(FakeLlmClient.ValidBrief);
+
+        var result = await Drive(h, h.Run());
+
+        Assert.Equal(InvestigationStatus.Completed, result.Status);
+        Assert.Equal(["groq", "groq", "groq"], h.Llm.Requests.Select(r => r.Provider.Name));
+    }
+
+    [Fact]
+    public async Task Rate_limit_retries_stop_after_three_then_the_next_provider_is_tried()
+    {
+        var h = new Harness();
+        for (var i = 0; i < 4; i++)
+            h.Llm.ThenRateLimited(TimeSpan.FromSeconds(1));
+        h.Llm.ThenBrief(FakeLlmClient.ValidBrief);
+
+        var result = await Drive(h, h.Run());
+
+        Assert.Equal("openrouter", result.Provider);
+        Assert.Equal(["groq", "groq", "groq", "groq", "openrouter"], h.Llm.Requests.Select(r => r.Provider.Name));
+        Assert.Equal(5, result.ModelCalls);
+    }
+
+    private static async Task<InvestigationResult> Drive(Harness h, Task<InvestigationResult> run)
+    {
+        for (var i = 0; i < 600 && !run.IsCompleted; i++)
+        {
+            h.Clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(1);
+        }
+        return await run;
+    }
+
+    [Fact]
     public void The_padded_wait_covers_the_shortfall_groq_asked_for_after_a_live_retry()
     {
         var asked = TimeSpan.FromSeconds(24.8325);

@@ -16,6 +16,9 @@ public class LlmSettings
     /// <summary>A per-minute limit never asks for more than 60 s; a longer hint skips the provider.</summary>
     public int MaxRetryWaitSeconds { get; set; } = 60;
 
+    /// <summary>Retries per call for a rate limit that names its wait. Each one spends a call from the daily budget.</summary>
+    public int MaxRateLimitRetries { get; set; } = 3;
+
     /// <summary>Tried in order.</summary>
     public List<LlmProviderSettings> Providers { get; set; } = [];
 }

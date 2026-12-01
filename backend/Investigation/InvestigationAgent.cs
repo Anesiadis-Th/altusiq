@@ -111,6 +111,7 @@ public sealed class InvestigationAgent
         var toolsSupported = true;
         var toolSteps = 0;
         var transportRetries = 0;
+        var rateLimitRetries = 0;
         var validationRetries = 0;
         var inputTokens = 0;
         var outputTokens = 0;
@@ -149,22 +150,20 @@ public sealed class InvestigationAgent
                 ];
                 continue;
             }
-            catch (LlmException ex) when (ex.IsTransient && transportRetries < 1 && WithinRetryCap(ex))
+            catch (LlmException ex) when (ex.IsTransient && ex.RetryAfter is { } retryAfter
+                                          && WithinRetryCap(retryAfter) && rateLimitRetries < _settings.MaxRateLimitRetries)
+            {
+                rateLimitRetries++;
+                var retryWait = PaddedRetryWait(retryAfter);
+                _logger.LogWarning(ex, "{Provider} failed ({Kind}), retry {Attempt} of {Max} in {Seconds:0.#} s, {Asked:0.#} s asked",
+                    provider.Name, ex.Kind, rateLimitRetries, _settings.MaxRateLimitRetries, retryWait.TotalSeconds, retryAfter.TotalSeconds);
+                await Task.Delay(retryWait, _clock, ct);
+                continue;
+            }
+            catch (LlmException ex) when (ex.IsTransient && ex.RetryAfter is null && transportRetries < 1)
             {
                 transportRetries++;
-
-                if (ex.RetryAfter is { } retryAfter)
-                {
-                    var retryWait = PaddedRetryWait(retryAfter);
-                    _logger.LogWarning(ex, "{Provider} failed ({Kind}), retrying once in {Seconds:0.#} s, {Asked:0.#} s asked",
-                        provider.Name, ex.Kind, retryWait.TotalSeconds, retryAfter.TotalSeconds);
-                    await Task.Delay(retryWait, _clock, ct);
-                }
-                else
-                {
-                    _logger.LogWarning(ex, "{Provider} failed ({Kind}), retrying once", provider.Name, ex.Kind);
-                }
-
+                _logger.LogWarning(ex, "{Provider} failed ({Kind}), retrying once", provider.Name, ex.Kind);
                 continue;
             }
             catch (LlmException ex)
@@ -173,8 +172,9 @@ public sealed class InvestigationAgent
                 return new ProviderOutcome(null, false);
             }
 
-            // One retry per call, not per run: the growing conversation can hit the token limit again.
+            // Retry allowances are per call: the growing conversation can hit the token limit again.
             transportRetries = 0;
+            rateLimitRetries = 0;
 
             inputTokens += response.InputTokens;
             outputTokens += response.OutputTokens;
@@ -226,8 +226,7 @@ public sealed class InvestigationAgent
     // A provider's hint can undershoot when its token estimate for the same request grows.
     internal static TimeSpan PaddedRetryWait(TimeSpan hint) => hint + hint / 10 + TimeSpan.FromSeconds(1);
 
-    private bool WithinRetryCap(LlmException ex) =>
-        ex.RetryAfter is not { } wait || wait <= TimeSpan.FromSeconds(_settings.MaxRetryWaitSeconds);
+    private bool WithinRetryCap(TimeSpan wait) => wait <= TimeSpan.FromSeconds(_settings.MaxRetryWaitSeconds);
 
     private static string UserPrompt(string record, ToolRun run) =>
         $"Event record:\n{record}\n\nGather what you need with the tools, then reply with only the JSON brief.";

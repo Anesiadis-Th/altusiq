@@ -54,8 +54,8 @@ public sealed class EvalRunner
     /// <summary>Below OpenRouter's free limit of 50 requests a day.</summary>
     public const int RunCallCap = 40;
 
-    /// <summary>Six tool rounds, the brief, one validation retry and one transport retry.</summary>
-    public const int PerCaseCallCap = 10;
+    /// <summary>Six tool rounds, the brief, one validation retry and a few rate-limit retries.</summary>
+    public const int PerCaseCallCap = 12;
 
     /// <summary>Excluded from the rates.</summary>
     public const string BudgetExhaustedStatus = "budget_exhausted";
