@@ -155,9 +155,10 @@ public sealed class InvestigationAgent
 
                 if (ex.RetryAfter is { } retryAfter)
                 {
-                    _logger.LogWarning(ex, "{Provider} failed ({Kind}), retrying once in {Seconds:0.#} s as asked",
-                        provider.Name, ex.Kind, retryAfter.TotalSeconds);
-                    await Task.Delay(retryAfter, _clock, ct);
+                    var retryWait = PaddedRetryWait(retryAfter);
+                    _logger.LogWarning(ex, "{Provider} failed ({Kind}), retrying once in {Seconds:0.#} s, {Asked:0.#} s asked",
+                        provider.Name, ex.Kind, retryWait.TotalSeconds, retryAfter.TotalSeconds);
+                    await Task.Delay(retryWait, _clock, ct);
                 }
                 else
                 {
@@ -221,6 +222,9 @@ public sealed class InvestigationAgent
                 error, response.Content), false);
         }
     }
+
+    // A provider's hint can undershoot when its token estimate for the same request grows.
+    internal static TimeSpan PaddedRetryWait(TimeSpan hint) => hint + hint / 10 + TimeSpan.FromSeconds(1);
 
     private bool WithinRetryCap(LlmException ex) =>
         ex.RetryAfter is not { } wait || wait <= TimeSpan.FromSeconds(_settings.MaxRetryWaitSeconds);

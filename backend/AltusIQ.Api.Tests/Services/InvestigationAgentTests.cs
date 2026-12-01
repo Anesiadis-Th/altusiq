@@ -169,14 +169,14 @@ public class InvestigationAgentTests
     }
 
     [Fact]
-    public async Task A_429_that_names_its_wait_is_retried_on_the_same_provider_after_that_wait()
+    public async Task A_429_that_names_its_wait_is_retried_on_the_same_provider_after_that_wait_plus_a_margin()
     {
         var h = new Harness();
         h.Llm.ThenRateLimited(TimeSpan.FromSeconds(9)).ThenBrief(FakeLlmClient.ValidBrief);
 
         var run = h.Run();
 
-        h.Clock.Advance(TimeSpan.FromSeconds(8.9));
+        h.Clock.Advance(TimeSpan.FromSeconds(10.8));
         Assert.False(run.IsCompleted);
         Assert.Single(h.Llm.Requests);
 
@@ -185,6 +185,15 @@ public class InvestigationAgentTests
 
         Assert.Equal(InvestigationStatus.Completed, result.Status);
         Assert.Equal(["groq", "groq"], h.Llm.Requests.Select(r => r.Provider.Name));
+    }
+
+    [Fact]
+    public void The_padded_wait_covers_the_shortfall_groq_asked_for_after_a_live_retry()
+    {
+        var asked = TimeSpan.FromSeconds(24.8325);
+        var askedAgain = TimeSpan.FromSeconds(1.9275);
+
+        Assert.True(InvestigationAgent.PaddedRetryWait(asked) >= asked + askedAgain);
     }
 
     [Fact]
