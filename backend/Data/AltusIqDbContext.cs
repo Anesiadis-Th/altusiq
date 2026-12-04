@@ -42,10 +42,10 @@ public class AltusIqDbContext(DbContextOptions<AltusIqDbContext> options) : DbCo
                 .HasColumnType("jsonb");
 
             builder.Property(f => f.DepartureAirport)
-                .HasMaxLength(4);
+                .HasMaxLength(Flight.AirportCodeMaxLength);
 
             builder.Property(f => f.ArrivalAirport)
-                .HasMaxLength(4);
+                .HasMaxLength(Flight.AirportCodeMaxLength);
 
             builder.Property(f => f.EnrichedAt)
                 .HasColumnType("timestamp with time zone");

@@ -283,7 +283,7 @@ Opens at `http://localhost:3000`.
 
 ```bash
 npm test --prefix frontend        # 47 Vitest tests
-dotnet test backend/AltusIQ.sln   # 137 xUnit tests
+dotnet test backend/AltusIQ.sln   # 144 xUnit tests
 ```
 
 184 tests cover the pure logic on both sides — the parts where a silent regression would be invisible on screen.
