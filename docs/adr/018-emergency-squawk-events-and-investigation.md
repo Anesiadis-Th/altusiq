@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, amended 2026-11-22 (see [Amendments](#amendments-2026-11-22)). Builds on the seam pattern of [ADR-014](014-backend-test-seams.md) and the global poll of [ADR-011](011-global-live-coverage.md). Nothing in [ADR-010](010-poll-interval-and-dead-reckoning.md) changes: the poll interval, the ingestion rules, the bounding box and the SignalR payload are exactly as they were.
+Accepted, amended 2026-11-22 (see [Amendments](#amendments-2026-11-22)). The per-event model brief is replaced by the daily digest of [ADR-019](019-daily-digest-replaces-per-event-briefs.md); everything else here stands. Builds on the seam pattern of [ADR-014](014-backend-test-seams.md) and the global poll of [ADR-011](011-global-live-coverage.md). Nothing in [ADR-010](010-poll-interval-and-dead-reckoning.md) changes: the poll interval, the ingestion rules, the bounding box and the SignalR payload are exactly as they were.
 
 ## Context
 

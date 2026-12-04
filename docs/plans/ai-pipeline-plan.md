@@ -49,11 +49,23 @@ Also confirmed: OpenSky credits are three independent 4,000 per day buckets and 
 - [x] Fix the data-only brief crashing on a missing route or a tool error object.
 - [x] Apply the `AddAnomalyEvents` and `AddInvestigationTrace` migrations to Supabase (nothing applies them at startup).
 - [x] Merge and deploy (Fly release 76, 2026-11-24).
-- [ ] Collect two to three weeks of events and the per-poll volume log.
+- [ ] Collect two to three weeks of events and the per-poll volume log. Ten days so far: about 123 events a day, see [ADR-019](../adr/019-daily-digest-replaces-per-event-briefs.md).
 
 ### Step 1: next-day outcome labels
 
-The nightly enrichment already downloads OpenSky's global `/flights/all` batch for each day and keeps only the Scandinavian matches. Reuse it to label each event's outcome (returned to origin, planned destination, elsewhere, unknown) at no extra credit cost, add a structured `trajectory` field to the brief, and score it against the label and against a nearest-airport-ahead baseline. Export real events into eval cases.
+The nightly enrichment already downloads OpenSky's global `/flights/all` batch for each day and keeps only the Scandinavian matches. Reuse it to label each event's outcome (returned to origin, planned destination, elsewhere, unknown) at no extra credit cost. A missing route, or a route that does not fit the observed trail, gives unknown. Export real events into eval cases. First find the EF update exception the enrichment job threw at startup on Fly v77 (2026-12-01).
+
+Since [ADR-019](../adr/019-daily-digest-replaces-per-event-briefs.md) there is no per-event model brief to score, so the labels are facts the daily digest must agree with, checked in code.
+
+### Step 1b: daily digest
+
+One model-written digest of the previous UTC day replaces per-event model briefs ([ADR-019](../adr/019-daily-digest-replaces-per-event-briefs.md)).
+
+- [ ] Per-event investigation stops calling the model; every new event gets the data-only brief.
+- [ ] Day table and candidate ranking in code: counts, hold durations, repeats and code changes, outcome labels.
+- [ ] Digest agent on the existing provider loop, tools, budget and checks. Code writes the fixed wording and, when the model fails, a data-only digest.
+- [ ] Storage, an API endpoint and a digest page.
+- [ ] Replay cases from recorded days, in the CI gate.
 
 ### Step 2: local model bake-off, then claim-level groundedness
 
@@ -63,7 +75,7 @@ The nightly enrichment already downloads OpenSky's global `/flights/all` batch f
 
 ### Step 3: diversion and turnback episodes
 
-Nightly SQL over stored, enriched flights: arrivals that differ from the callsign's usual destination over the last 14 days, and same-airport flights that climbed high. Merge diversions from one airport within about 2 h into one episode and brief each episode with a historical METAR tool. Start this sooner if Step 0's volume log shows only a few squawk events a week.
+Nightly SQL over stored, enriched flights: arrivals that differ from the callsign's usual destination over the last 14 days, and same-airport flights that climbed high. Merge diversions from one airport within about 2 h into one episode and add episodes to the daily digest, with a historical METAR tool.
 
 ### Optional
 
@@ -72,11 +84,12 @@ Nightly SQL over stored, enriched flights: arrivals that differ from the callsig
 
 ### Not doing
 
-Go-around detection (invisible at 120 s), squawk clustering (too few events), a daily LLM briefing, natural-language filters, a loss-of-contact trigger, Gemini's free tier in production, vector stores or orchestration frameworks.
+Go-around detection (invisible at 120 s), natural-language filters, a loss-of-contact trigger, Gemini's free tier in production, vector stores or orchestration frameworks.
 
 ## Tests per step
 
 - **Step 0:** sweep closes only events created before startup and re-queues `pending` once; trace round-trips through the store; budget waits nothing on the first call and the full spacing on the second; replay runs in CI with zero expectation failures.
-- **Step 1:** matcher picks the max-overlap leg; null arrival gives `unknown`; equal departure and arrival gives returned-to-origin; reruns are idempotent and never fetch twice.
+- **Step 1:** matcher picks the max-overlap leg; null arrival gives `unknown`; a route that does not fit the trail gives `unknown`; equal departure and arrival gives returned-to-origin; reruns are idempotent and never fetch twice.
+- **Step 1b:** every event id in a digest belongs to its day; banned words and ungrounded figures are rejected; a failed model or a spent budget gives the data-only digest; a day whose batch is missing gives a digest without labels; the per-event path makes no model call.
 - **Step 2:** unknown fact ids rejected; converted units pass within tolerance; underivable numbers and absent IATA codes fail; disabling the check turns the suite red.
 - **Step 3:** baseline needs N prior flights and a clear majority; GA and low circuits never flag; episodes merge inside the window only; ids are deterministic across reruns.
