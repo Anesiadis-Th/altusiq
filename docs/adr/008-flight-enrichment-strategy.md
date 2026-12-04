@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted, amended 2026-12-04 (see [Amendments](#amendments-2026-12-04)).
 
 ## Context
 
@@ -43,3 +43,11 @@ Enrichment runs as `FlightEnrichmentService`, an in-process `BackgroundService` 
 - **An all-empty day must not burn an attempt either.** OpenSky returns 404 (surfaced as an empty result) for any window whose batch it has not yet processed, so "batch not ready" is indistinguishable from "quiet day" at the row level — but a global `/flights/all` day with genuinely zero flights worldwide is impossible. The service therefore treats a day that returns zero legs across all windows as *not ready* and retries the whole date the next night without incrementing any attempts, rather than spending one of three attempts on data that has not landed.
 - The startup run makes enrichment resilient to missed nightly windows (a restart near 04:00 UTC still gets a pass in), at the cost of the two failure modes above — both now guarded — that only a same-afternoon redeploy could trigger.
 - The lessons above are really one principle: **never spend a bounded retry on data that cannot exist yet.** Attempt limits are for exhausting genuine uncertainty, not for outrunning a data source's publication schedule.
+
+## Amendments (2026-12-04)
+
+- **No flight was enriched.** On 2026-12-04 the table held 64,117 flights, back to 2026-11-19 under the 15-day retention, and none had an airport. The analytics overlay's airport and route charts were empty. Supabase's Postgres log showed why: at 04:00 UTC the update was refused with SQLSTATE 22001, "value too long for type character varying(4)". `DepartureAirport` and `ArrivalAirport` were sized for four-letter ICAO codes, and OpenSky's estimated airports are not always one; airfields without an ICAO code have longer identifiers. A date is saved in one `SaveChangesAsync`, so one long code rolled back the whole date, attempt counts included, and the same dates failed again every night.
+- **Nothing reported it.** The service caught the exception and logged it, but EF first logged the failed command with the SQL of the whole batch, and `fly logs` keeps 100 lines. `/health` covers only the poller ([ADR-017](017-poller-liveness-health-check.md)). The unit tests never touch Postgres ([ADR-014](014-backend-test-seams.md)), so a column narrower than the data could only fail in production.
+- **Fix.** The columns are 16 characters (`WidenFlightAirportCodes`). Codes are trimmed, and a code longer than the column is stored as unknown and named in a warning, so one value can no longer fail a date. A failed save logs the database's one-line message and moves on to the next date. EF's failed-command event is logged at Debug, so a batch failure no longer prints its SQL. The per-flight log line is gone; a full day was about 5,000 lines.
+- **Tests.** Matching moved from the service into `FlightEnricher`, which needs no database. Seven tests cover the match, the overlap choice, no-match attempts, trimming and the length limit, and one pins the EF model's column width to the enricher's limit: the check that was missing. Removing the length guard, the trim, the attempt count or the overlap rule, or narrowing the column again, each turns the suite red.
+- Same principle as above, from the other side: a bounded batch is only as strong as its worst row. Validate what a column cannot hold before the save, not after.

@@ -144,44 +144,32 @@ public class FlightEnrichmentService : BackgroundService
                 && f.ClosedAt!.Value.Date == date)
             .ToListAsync(ct);
 
-        var enriched = 0;
-        var noMatch = 0;
+        var tally = FlightEnricher.Apply(pending, legsByAircraft, DateTime.UtcNow);
 
-        foreach (var flight in pending)
+        if (tally.RejectedCodes.Count > 0)
         {
-            flight.EnrichmentAttempts++;
-
-            var transitBegin = new DateTimeOffset(flight.OpenedAt).ToUnixTimeSeconds();
-            var transitEnd = new DateTimeOffset(flight.ClosedAt!.Value).ToUnixTimeSeconds();
-
-            var match = legsByAircraft.TryGetValue(flight.Icao24, out var legs)
-                ? BestMatch(legs, transitBegin, transitEnd)
-                : null;
-
-            if (match is not null)
-            {
-                flight.DepartureAirport = match.DepartureAirport;
-                flight.ArrivalAirport = match.ArrivalAirport;
-                flight.EnrichedAt = DateTime.UtcNow;
-                enriched++;
-
-                _logger.LogInformation(
-                    "Enriched flight {Id} ({Icao24}): {Departure} -> {Arrival}",
-                    flight.Id, flight.Icao24,
-                    match.DepartureAirport ?? "unknown",
-                    match.ArrivalAirport ?? "unknown");
-            }
-            else
-            {
-                noMatch++;
-            }
+            _logger.LogWarning(
+                "Stored {Count} airport code(s) as unknown, longer than {Max} characters: {Codes}",
+                tally.RejectedCodes.Count, Flight.AirportCodeMaxLength,
+                string.Join(", ", tally.RejectedCodes.Distinct().Take(10)));
         }
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            db.ChangeTracker.Clear();
+            _logger.LogError(
+                "Enrichment of {Date} was not saved: {Reason}",
+                date.ToString("yyyy-MM-dd"), ex.InnerException?.Message ?? ex.Message);
+            return;
+        }
 
         _logger.LogInformation(
             "Enriched date {Date}: {Enriched} matched, {NoMatch} no-match of {Total} pending",
-            date.ToString("yyyy-MM-dd"), enriched, noMatch, pending.Count);
+            date.ToString("yyyy-MM-dd"), tally.Enriched, tally.NoMatch, pending.Count);
     }
 
     private async Task<Dictionary<string, List<OpenSkyFlightInfo>>> FetchDayAsync(
@@ -216,26 +204,5 @@ public class FlightEnrichmentService : BackgroundService
         }
 
         return legsByAircraft;
-    }
-
-    private static OpenSkyFlightInfo? BestMatch(
-        IReadOnlyList<OpenSkyFlightInfo> candidates, long transitBegin, long transitEnd)
-    {
-        OpenSkyFlightInfo? best = null;
-        long bestOverlap = 0;
-
-        foreach (var candidate in candidates)
-        {
-            var overlap = Math.Min(transitEnd, candidate.LastSeen)
-                - Math.Max(transitBegin, candidate.FirstSeen);
-
-            if (overlap > bestOverlap)
-            {
-                bestOverlap = overlap;
-                best = candidate;
-            }
-        }
-
-        return best;
     }
 }

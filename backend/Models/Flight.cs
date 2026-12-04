@@ -4,6 +4,9 @@ namespace AltusIQ.Api.Models;
 
 public class Flight
 {
+    /// <summary>OpenSky gives airfields without an ICAO code longer identifiers, such as "SE-0123".</summary>
+    public const int AirportCodeMaxLength = 16;
+
     public Guid Id { get; set; }
     public required string Icao24 { get; set; }
     public string? Callsign { get; set; }

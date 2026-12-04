@@ -156,8 +156,8 @@ namespace AltusIQ.Api.Migrations
                         .HasDefaultValueSql("gen_random_uuid()");
 
                     b.Property<string>("ArrivalAirport")
-                        .HasMaxLength(4)
-                        .HasColumnType("character varying(4)");
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
 
                     b.Property<string>("Callsign")
                         .HasMaxLength(8)
@@ -167,8 +167,8 @@ namespace AltusIQ.Api.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("DepartureAirport")
-                        .HasMaxLength(4)
-                        .HasColumnType("character varying(4)");
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
 
                     b.Property<DateTime?>("EnrichedAt")
                         .HasColumnType("timestamp with time zone");

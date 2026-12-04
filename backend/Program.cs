@@ -9,6 +9,7 @@ using AltusIQ.Api.Llm;
 using AltusIQ.Api.Models;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -146,8 +147,10 @@ dataSourceBuilder.EnableDynamicJson();
 dataSourceBuilder.UseNetTopologySuite();
 var dataSource = dataSourceBuilder.Build();
 
+// A failed batch would otherwise log its full SQL text; the exception still carries the database's message.
 builder.Services.AddDbContext<AltusIqDbContext>(options =>
-    options.UseNpgsql(dataSource, o => o.UseNetTopologySuite()));
+    options.UseNpgsql(dataSource, o => o.UseNetTopologySuite())
+        .ConfigureWarnings(w => w.Log((RelationalEventId.CommandError, LogLevel.Debug))));
 
 var app = builder.Build();
 

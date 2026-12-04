@@ -1,0 +1,121 @@
+using AltusIQ.Api.Data;
+using AltusIQ.Api.Models;
+using AltusIQ.Api.Services;
+using Microsoft.EntityFrameworkCore;
+
+namespace AltusIQ.Api.Tests.Services;
+
+public class FlightEnricherTests
+{
+    private const string Icao = "4ab826";
+
+    private static readonly DateTime Opened = new(2026, 12, 3, 10, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime Closed = new(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime Now = new(2026, 12, 4, 4, 0, 0, DateTimeKind.Utc);
+
+    private static long Unix(DateTime t) => new DateTimeOffset(t).ToUnixTimeSeconds();
+
+    private static Flight NewFlight() => new()
+    {
+        Icao24 = Icao,
+        OpenedAt = Opened,
+        ClosedAt = Closed
+    };
+
+    private static OpenSkyFlightInfo Leg(DateTime first, DateTime last, string? departure, string? arrival) =>
+        new(Icao, Unix(first), Unix(last), departure, arrival);
+
+    private static Dictionary<string, List<OpenSkyFlightInfo>> Legs(params OpenSkyFlightInfo[] legs) =>
+        new() { [Icao] = [.. legs] };
+
+    [Fact]
+    public void A_matched_flight_gets_both_airports_and_the_run_time()
+    {
+        var flight = NewFlight();
+
+        var tally = FlightEnricher.Apply([flight], Legs(Leg(Opened, Closed, "ESSA", "ENGM")), Now);
+
+        Assert.Equal("ESSA", flight.DepartureAirport);
+        Assert.Equal("ENGM", flight.ArrivalAirport);
+        Assert.Equal(Now, flight.EnrichedAt);
+        Assert.Equal(1, flight.EnrichmentAttempts);
+        Assert.Equal(1, tally.Enriched);
+        Assert.Equal(0, tally.NoMatch);
+    }
+
+    [Fact]
+    public void The_leg_with_the_greatest_overlap_wins()
+    {
+        var flight = NewFlight();
+
+        FlightEnricher.Apply([flight], Legs(
+            Leg(Opened.AddHours(-3), Opened.AddMinutes(30), "EKCH", "ESSA"),
+            Leg(Opened.AddMinutes(40), Closed.AddMinutes(20), "ESSA", "ENGM"),
+            Leg(Closed.AddMinutes(-20), Closed.AddHours(2), "ENGM", "EFHK")), Now);
+
+        Assert.Equal("ESSA", flight.DepartureAirport);
+        Assert.Equal("ENGM", flight.ArrivalAirport);
+    }
+
+    [Fact]
+    public void An_aircraft_without_legs_is_a_no_match_that_still_spends_an_attempt()
+    {
+        var flight = NewFlight();
+
+        var tally = FlightEnricher.Apply([flight], new Dictionary<string, List<OpenSkyFlightInfo>>(), Now);
+
+        Assert.Null(flight.DepartureAirport);
+        Assert.Null(flight.EnrichedAt);
+        Assert.Equal(1, flight.EnrichmentAttempts);
+        Assert.Equal(0, tally.Enriched);
+        Assert.Equal(1, tally.NoMatch);
+    }
+
+    [Fact]
+    public void An_airfield_code_without_ICAO_form_is_kept()
+    {
+        var flight = NewFlight();
+
+        FlightEnricher.Apply([flight], Legs(Leg(Opened, Closed, "SE-0123", "ESSA")), Now);
+
+        Assert.Equal("SE-0123", flight.DepartureAirport);
+    }
+
+    [Fact]
+    public void A_code_longer_than_the_column_is_stored_as_unknown_and_reported()
+    {
+        var flight = NewFlight();
+
+        var tally = FlightEnricher.Apply([flight], Legs(Leg(Opened, Closed, "ABCDEFGHIJKLMNOP", "ABCDEFGHIJKLMNOPQ")), Now);
+
+        Assert.Equal("ABCDEFGHIJKLMNOP", flight.DepartureAirport);
+        Assert.Null(flight.ArrivalAirport);
+        Assert.Equal(Now, flight.EnrichedAt);
+        Assert.Equal(["ABCDEFGHIJKLMNOPQ"], tally.RejectedCodes);
+    }
+
+    [Fact]
+    public void Padded_codes_are_trimmed_and_blank_codes_are_unknown()
+    {
+        var flight = NewFlight();
+
+        FlightEnricher.Apply([flight], Legs(Leg(Opened, Closed, "ESSA  ", "   ")), Now);
+
+        Assert.Equal("ESSA", flight.DepartureAirport);
+        Assert.Null(flight.ArrivalAirport);
+    }
+
+    [Fact]
+    public void The_airport_columns_hold_every_code_the_enricher_keeps()
+    {
+        var options = new DbContextOptionsBuilder<AltusIqDbContext>()
+            .UseNpgsql("Host=localhost", o => o.UseNetTopologySuite())
+            .Options;
+        using var db = new AltusIqDbContext(options);
+        var flight = db.Model.FindEntityType(typeof(Flight))!;
+
+        Assert.Equal(16, Flight.AirportCodeMaxLength);
+        Assert.Equal(Flight.AirportCodeMaxLength, flight.FindProperty(nameof(Flight.DepartureAirport))!.GetMaxLength());
+        Assert.Equal(Flight.AirportCodeMaxLength, flight.FindProperty(nameof(Flight.ArrivalAirport))!.GetMaxLength());
+    }
+}
