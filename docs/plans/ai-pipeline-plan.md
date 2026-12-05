@@ -31,7 +31,7 @@ Rules that apply to every step: no new recurring cost, never describe the system
 | GitHub Models | Retired 2026-07-30 | Not used |
 | Ollama (local) | OpenAI-compatible, tools and JSON mode; set `num_ctx` in a Modelfile | Evals only |
 
-Also confirmed: OpenSky credits are three independent 4,000 per day buckets and `/flights/all` covers 2 h per call; aviationweather.gov METAR accepts `date` and `hours` over the last 30 days at 100 requests per minute. OpenSky's terms page could not be loaded and should be read before sending OpenSky-derived trails to providers that may train on them.
+Also confirmed: OpenSky credits are three independent 4,000 per day buckets and `/flights/all` covers 2 h per call (corrected 2026-12-05: it returns only legs that begin and end inside the window, and a call costs 30 credits, see ADR-008); aviationweather.gov METAR accepts `date` and `hours` over the last 30 days at 100 requests per minute. OpenSky's terms page could not be loaded and should be read before sending OpenSky-derived trails to providers that may train on them.
 
 ## Steps
 
@@ -53,7 +53,14 @@ Also confirmed: OpenSky credits are three independent 4,000 per day buckets and 
 
 ### Step 1: next-day outcome labels
 
-The nightly enrichment already downloads OpenSky's global `/flights/all` batch for each day and keeps only the Scandinavian matches. Reuse it to label each event's outcome (returned to origin, planned destination, elsewhere, unknown) at no extra credit cost. A missing route, or a route that does not fit the observed trail, gives unknown. Export real events into eval cases. First find the EF update exception the enrichment job threw at startup on Fly v77 (2026-12-01).
+Label each event's outcome (returned to origin, planned destination, elsewhere, unknown) in code. A missing route, or a route that does not fit the observed trail, gives unknown. Export real events into eval cases.
+
+The nightly enrichment's `/flights/all` fetch is global, so it already holds the legs of some event aircraft at no extra credit cost, but not all of them. The endpoint returns only legs that begin and end inside a 2-hour window, so a leg longer than 2 hours never appears, and each call costs 30 credits; enrichment spends about 1,440 of the 4,000 daily `/flights/*` credits ([ADR-008](../adr/008-flight-enrichment-strategy.md), amendment 2026-12-05). An event on a longer leg needs `/flights/aircraft`, one call per aircraft with a window wide enough to hold the whole flight, or stays unknown.
+
+- [x] Find the EF update exception from Fly v77: the airport columns could not hold OpenSky's longer airfield codes, fixed 2026-12-04 (ADR-008).
+- [ ] Measure the share of a day's events whose leg the nightly fetch already holds.
+- [ ] Label from the nightly fetch, by the day the leg ends, which can be the day after the event.
+- [ ] Measure `/flights/aircraft`'s cost with one call (ADR-008 gives 30 credits, unmeasured) before using it for the rest, under a daily cap that leaves enrichment its 1,440 credits.
 
 Since [ADR-019](../adr/019-daily-digest-replaces-per-event-briefs.md) there is no per-event model brief to score, so the labels are facts the daily digest must agree with, checked in code.
 
@@ -75,7 +82,7 @@ One model-written digest of the previous UTC day replaces per-event model briefs
 
 ### Step 3: diversion and turnback episodes
 
-Nightly SQL over stored, enriched flights: arrivals that differ from the callsign's usual destination over the last 14 days, and same-airport flights that climbed high. Merge diversions from one airport within about 2 h into one episode and add episodes to the daily digest, with a historical METAR tool.
+Nightly SQL over stored, enriched flights: arrivals that differ from the callsign's usual destination over the last 14 days, and same-airport flights that climbed high. Merge diversions from one airport within about 2 h into one episode and add episodes to the daily digest, with a historical METAR tool. Only enriched flights can show a diversion: about 55 to 60% of stored flights after the 2026-12-05 fix, and none longer than 2 hours ([ADR-008](../adr/008-flight-enrichment-strategy.md)).
 
 ### Optional
 
@@ -89,7 +96,7 @@ Go-around detection (invisible at 120 s), natural-language filters, a loss-of-co
 ## Tests per step
 
 - **Step 0:** sweep closes only events created before startup and re-queues `pending` once; trace round-trips through the store; budget waits nothing on the first call and the full spacing on the second; replay runs in CI with zero expectation failures.
-- **Step 1:** matcher picks the max-overlap leg; null arrival gives `unknown`; a route that does not fit the trail gives `unknown`; equal departure and arrival gives returned-to-origin; reruns are idempotent and never fetch twice.
+- **Step 1:** matcher picks the max-overlap leg; null arrival gives `unknown`; a route that does not fit the trail gives `unknown`; equal departure and arrival gives returned-to-origin; an event whose leg ends the next day is labelled from that day's fetch; per-aircraft calls stop at the daily cap; reruns are idempotent and never fetch twice.
 - **Step 1b:** every event id in a digest belongs to its day; banned words and ungrounded figures are rejected; a failed model or a spent budget gives the data-only digest; a day whose batch is missing gives a digest without labels; the per-event path makes no model call.
 - **Step 2:** unknown fact ids rejected; converted units pass within tolerance; underivable numbers and absent IATA codes fail; disabling the check turns the suite red.
 - **Step 3:** baseline needs N prior flights and a clear majority; GA and low circuits never flag; episodes merge inside the window only; ids are deterministic across reruns.

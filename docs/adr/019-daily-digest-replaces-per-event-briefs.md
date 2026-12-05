@@ -26,7 +26,7 @@ Every new event gets the data-only brief, the one `uninvestigated` events carry 
 
 ### Outcome labels from the nightly batch
 
-This is Step 1 of the plan. The nightly enrichment already downloads OpenSky's global `/flights/all` for the previous day and keeps only the Scandinavian matches. It will also label each event's flight in code: returned to origin, landed at the planned destination, landed elsewhere, or unknown. The planned destination is the [adsbdb](012-live-route-lookup.md) route for the callsign. With no route, or a route that does not fit the observed trail, the label is unknown rather than a guess. This costs no extra OpenSky credits.
+This is Step 1 of the plan. The nightly enrichment already downloads OpenSky's global `/flights/all` for the previous day and keeps only the Scandinavian matches. It will also label each event's flight in code: returned to origin, landed at the planned destination, landed elsewhere, or unknown. The planned destination is the [adsbdb](012-live-route-lookup.md) route for the callsign. With no route, or a route that does not fit the observed trail, the label is unknown rather than a guess. The batch adds no credits, but it holds only legs that begin and end inside a 2-hour window ([ADR-008](008-flight-enrichment-strategy.md), amendment 2026-12-05), so an event on a longer leg needs a per-aircraft call within a daily credit cap or stays unknown (plan Step 1).
 
 ### One digest a day, after the batch
 
@@ -63,8 +63,8 @@ The digest has its own page and API endpoint, under the same "AI-generated, unve
 - The plan's "Not doing" list rested on the assumption of few events: "squawk clustering (too few events)" and "a daily LLM briefing". Measurement overturned it, and the plan now points here.
 - New events carry no model text. The model's work is in one place a day, and that place can be checked against outcomes.
 - Plan Step 1 changes its target. Its trajectory scoring compared a prediction with the outcome, but the digest is written after the outcome is known, so there is nothing to predict. The labels become facts the digest must agree with, checked in code.
-- Outcome labels inherit two weaknesses. OpenSky's estimated airports are often null (ADR-008), and adsbdb routes can be wrong for callsigns that charter and business operators reuse: on 2026-12-02 EJA862's route read KPDK to KAPF while the aircraft flew east over Pennsylvania, and the v3 brief repeated it. A label needs a route that fits the trail.
-- The enrichment job threw an EF update exception at startup on Fly v77 (2026-12-01), and its message was lost to the 100-line log window. The labels depend on that job, so it is checked first.
+- Outcome labels inherit three weaknesses. OpenSky's estimated airports are often null (ADR-008), `/flights/all` never returns a leg longer than 2 hours, and adsbdb routes can be wrong for callsigns that charter and business operators reuse: on 2026-12-02 EJA862's route read KPDK to KAPF while the aircraft flew east over Pennsylvania, and the v3 brief repeated it. A label needs a route that fits the trail.
+- The labels depend on the enrichment job, which had never saved a row: its airport columns could not hold OpenSky's longer airfield codes. That was fixed on 2026-12-04, and overlapping windows raised its match rate from about 30% to 55 to 60% on 2026-12-05 (ADR-008).
 - Evals: the per-event replay gate stays while the digest reuses its code. Digest cases are recorded days (day table, tool outputs, model reply), replayed in CI the same way.
 - 7500 events stay out of the digest, as they stay out of investigation.
 - The volume was measured over ten days, not the two to three weeks the plan asked for. The decision does not depend on the exact figure: the budget covers about eight per-event briefs a day, and every full day so far has had more than 90 events.
