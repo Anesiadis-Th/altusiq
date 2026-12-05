@@ -41,6 +41,12 @@ public static class FlightEnricher
         return new EnrichmentTally(enriched, noMatch, rejected);
     }
 
+    /// <summary>Overlapping windows return the same leg more than once.</summary>
+    public static Dictionary<string, List<OpenSkyFlightInfo>> GroupByAircraft(IEnumerable<OpenSkyFlightInfo> legs) =>
+        legs.Distinct()
+            .GroupBy(leg => leg.Icao24)
+            .ToDictionary(group => group.Key, group => group.ToList());
+
     /// <summary>A code the column cannot hold is stored as unknown, so one value cannot fail the whole day's save.</summary>
     private static string? AirportCode(string? raw, List<string> rejected)
     {

@@ -106,6 +106,19 @@ public class FlightEnricherTests
     }
 
     [Fact]
+    public void A_leg_returned_by_two_windows_is_kept_once()
+    {
+        var leg = Leg(Opened, Closed, "ESSA", "ENGM");
+        var later = Leg(Closed.AddHours(1), Closed.AddHours(2), "ENGM", "EKCH");
+        var other = new OpenSkyFlightInfo("3c6444", Unix(Opened), Unix(Closed), "EDDF", "ESSA");
+
+        var grouped = FlightEnricher.GroupByAircraft([leg, later, other, leg with { }]);
+
+        Assert.Equal([leg, later], grouped[Icao]);
+        Assert.Single(grouped["3c6444"]);
+    }
+
+    [Fact]
     public void The_airport_columns_hold_every_code_the_enricher_keeps()
     {
         var options = new DbContextOptionsBuilder<AltusIqDbContext>()
