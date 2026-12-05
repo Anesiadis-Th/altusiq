@@ -7,4 +7,5 @@ public class EnrichmentSettings
     public int MaxAttempts { get; set; } = 3;
     public int MaxLookbackDays { get; set; } = 2;
     public int WindowHours { get; set; } = 2;
+    public int WindowStepMinutes { get; set; } = 30;
 }

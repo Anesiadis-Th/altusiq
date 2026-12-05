@@ -175,34 +175,20 @@ public class FlightEnrichmentService : BackgroundService
     private async Task<Dictionary<string, List<OpenSkyFlightInfo>>> FetchDayAsync(
         IOpenSkyFlightsClient flightsClient, DateTime date, CancellationToken ct)
     {
-        var legsByAircraft = new Dictionary<string, List<OpenSkyFlightInfo>>();
-        var dayStart = DateTime.SpecifyKind(date.Date, DateTimeKind.Utc);
+        var windows = EnrichmentWindows.ForDate(
+            date,
+            TimeSpan.FromHours(_settings.WindowHours),
+            TimeSpan.FromMinutes(_settings.WindowStepMinutes));
+        var legs = new List<OpenSkyFlightInfo>();
 
-        for (var hour = 0; hour < 24; hour += _settings.WindowHours)
+        foreach (var (begin, end) in windows)
         {
-            var windowStart = dayStart.AddHours(hour);
-            var windowEnd = windowStart.AddHours(_settings.WindowHours);
-
-            if (windowEnd > dayStart.AddDays(1))
-                windowEnd = dayStart.AddDays(1).AddSeconds(-1);
-
-            var beginUnix = new DateTimeOffset(windowStart).ToUnixTimeSeconds();
-            var endUnix = new DateTimeOffset(windowEnd).ToUnixTimeSeconds();
-
-            var legs = await flightsClient.GetAllFlightsAsync(beginUnix, endUnix, ct);
-
-            foreach (var leg in legs)
-            {
-                if (!legsByAircraft.TryGetValue(leg.Icao24, out var list))
-                {
-                    list = [];
-                    legsByAircraft[leg.Icao24] = list;
-                }
-
-                list.Add(leg);
-            }
+            legs.AddRange(await flightsClient.GetAllFlightsAsync(
+                new DateTimeOffset(begin).ToUnixTimeSeconds(),
+                new DateTimeOffset(end).ToUnixTimeSeconds(),
+                ct));
         }
 
-        return legsByAircraft;
+        return FlightEnricher.GroupByAircraft(legs);
     }
 }
