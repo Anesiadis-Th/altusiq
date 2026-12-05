@@ -26,9 +26,8 @@ public class FlightEnrichmentService : BackgroundService
     {
         _logger.LogInformation(
             "Flight enrichment service started. Daily run hour (UTC): {Hour}, " +
-            "min age: {MinAge}m, max attempts: {MaxAttempts}, lookback: {Lookback}d",
-            _settings.RunAtHourUtc, _settings.MinAgeMinutes,
-            _settings.MaxAttempts, _settings.MaxLookbackDays);
+            "max attempts: {MaxAttempts}, lookback: {Lookback}d",
+            _settings.RunAtHourUtc, _settings.MaxAttempts, _settings.MaxLookbackDays);
 
         await SafeRunAsync(stoppingToken);
 
@@ -68,6 +67,10 @@ public class FlightEnrichmentService : BackgroundService
         }
     }
 
+    /// <summary>A day becomes eligible at the run hour after it ends, so it is fetched once and whole.</summary>
+    public static DateTime ClosedBefore(DateTime nowUtc, int runAtHourUtc) =>
+        nowUtc.Hour >= runAtHourUtc ? nowUtc.Date : nowUtc.Date.AddDays(-1);
+
     private TimeSpan TimeUntilNextRun(DateTime nowUtc)
     {
         var next = new DateTime(
@@ -87,10 +90,8 @@ public class FlightEnrichmentService : BackgroundService
         var flightsClient = scope.ServiceProvider.GetRequiredService<IOpenSkyFlightsClient>();
 
         var nowUtc = DateTime.UtcNow;
-        var todayStartUtc = nowUtc.Date;
-        var minAgeCutoff = nowUtc.AddMinutes(-_settings.MinAgeMinutes);
-        var cutoff = minAgeCutoff < todayStartUtc ? minAgeCutoff : todayStartUtc;
-        var earliest = todayStartUtc.AddDays(-_settings.MaxLookbackDays);
+        var cutoff = ClosedBefore(nowUtc, _settings.RunAtHourUtc);
+        var earliest = nowUtc.Date.AddDays(-_settings.MaxLookbackDays);
 
         var dates = await db.Flights
             .Where(f => f.ClosedAt != null
