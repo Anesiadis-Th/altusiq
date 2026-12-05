@@ -118,6 +118,56 @@ public class FlightEnricherTests
         Assert.Single(grouped["3c6444"]);
     }
 
+    private static AnomalyEvent NewEvent(DateTime firstSeen, DateTime lastSeen) => new()
+    {
+        Icao24 = Icao,
+        Squawk = "7700",
+        Kind = "squawk_7700",
+        FirstSeenAt = firstSeen,
+        LastSeenAt = lastSeen
+    };
+
+    [Fact]
+    public void An_event_during_a_leg_gets_the_leg_and_a_checked_time()
+    {
+        var evt = NewEvent(Opened.AddMinutes(40), Opened.AddMinutes(44));
+
+        var tally = FlightEnricher.ApplyToEvents([evt], Legs(Leg(Opened, Closed, "KDEN", " KCOS ")), Now);
+
+        Assert.Equal(Opened, evt.LegFirstSeenAt);
+        Assert.Equal(Closed, evt.LegLastSeenAt);
+        Assert.Equal("KDEN", evt.LegDepartureAirport);
+        Assert.Equal("KCOS", evt.LegArrivalAirport);
+        Assert.Equal(Now, evt.LegCheckedAt);
+        Assert.Equal(1, tally.Searched);
+        Assert.Equal(1, tally.Found);
+    }
+
+    [Fact]
+    public void An_event_with_no_leg_is_checked_and_left_without_one()
+    {
+        var evt = NewEvent(Opened.AddMinutes(40), Opened.AddMinutes(44));
+
+        var tally = FlightEnricher.ApplyToEvents([evt], new Dictionary<string, List<OpenSkyFlightInfo>>(), Now);
+
+        Assert.Null(evt.LegFirstSeenAt);
+        Assert.Null(evt.LegArrivalAirport);
+        Assert.Equal(Now, evt.LegCheckedAt);
+        Assert.Equal(1, tally.Searched);
+        Assert.Equal(0, tally.Found);
+    }
+
+    [Fact]
+    public void A_leg_of_the_same_aircraft_that_ended_before_the_event_is_not_its_leg()
+    {
+        var evt = NewEvent(Closed.AddMinutes(30), Closed.AddMinutes(34));
+
+        FlightEnricher.ApplyToEvents([evt], Legs(Leg(Opened, Closed, "KDEN", "KCOS")), Now);
+
+        Assert.Null(evt.LegFirstSeenAt);
+        Assert.Equal(Now, evt.LegCheckedAt);
+    }
+
     [Fact]
     public void The_airport_columns_hold_every_code_the_enricher_keeps()
     {
@@ -126,9 +176,12 @@ public class FlightEnricherTests
             .Options;
         using var db = new AltusIqDbContext(options);
         var flight = db.Model.FindEntityType(typeof(Flight))!;
+        var evt = db.Model.FindEntityType(typeof(AnomalyEvent))!;
 
         Assert.Equal(16, Flight.AirportCodeMaxLength);
         Assert.Equal(Flight.AirportCodeMaxLength, flight.FindProperty(nameof(Flight.DepartureAirport))!.GetMaxLength());
         Assert.Equal(Flight.AirportCodeMaxLength, flight.FindProperty(nameof(Flight.ArrivalAirport))!.GetMaxLength());
+        Assert.Equal(Flight.AirportCodeMaxLength, evt.FindProperty(nameof(AnomalyEvent.LegDepartureAirport))!.GetMaxLength());
+        Assert.Equal(Flight.AirportCodeMaxLength, evt.FindProperty(nameof(AnomalyEvent.LegArrivalAirport))!.GetMaxLength());
     }
 }

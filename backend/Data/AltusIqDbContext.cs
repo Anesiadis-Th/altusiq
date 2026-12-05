@@ -81,6 +81,13 @@ public class AltusIqDbContext(DbContextOptions<AltusIqDbContext> options) : DbCo
             builder.Property(e => e.CreatedAt).HasColumnType("timestamp with time zone");
 
             builder.Property(e => e.EvidenceJson).HasColumnType("jsonb");
+
+            builder.Property(e => e.LegFirstSeenAt).HasColumnType("timestamp with time zone");
+            builder.Property(e => e.LegLastSeenAt).HasColumnType("timestamp with time zone");
+            builder.Property(e => e.LegDepartureAirport).HasMaxLength(Flight.AirportCodeMaxLength);
+            builder.Property(e => e.LegArrivalAirport).HasMaxLength(Flight.AirportCodeMaxLength);
+            builder.Property(e => e.LegCheckedAt).HasColumnType("timestamp with time zone");
+
             builder.Property(e => e.InvestigationJson).HasColumnType("jsonb");
             builder.Property(e => e.InvestigationTraceJson).HasColumnType("jsonb");
 

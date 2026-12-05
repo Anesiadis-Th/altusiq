@@ -4,6 +4,8 @@ namespace AltusIQ.Api.Services;
 
 public sealed record EnrichmentTally(int Enriched, int NoMatch, IReadOnlyList<string> RejectedCodes);
 
+public sealed record EventLegTally(int Searched, int Found, IReadOnlyList<string> RejectedCodes);
+
 public static class FlightEnricher
 {
     public static EnrichmentTally Apply(
@@ -39,6 +41,40 @@ public static class FlightEnricher
         }
 
         return new EnrichmentTally(enriched, noMatch, rejected);
+    }
+
+    public static EventLegTally ApplyToEvents(
+        IEnumerable<AnomalyEvent> events,
+        IReadOnlyDictionary<string, List<OpenSkyFlightInfo>> legsByAircraft,
+        DateTime nowUtc)
+    {
+        var searched = 0;
+        var found = 0;
+        var rejected = new List<string>();
+
+        foreach (var evt in events)
+        {
+            searched++;
+            evt.LegCheckedAt = nowUtc;
+
+            var match = legsByAircraft.TryGetValue(evt.Icao24, out var legs)
+                ? BestMatch(
+                    legs,
+                    new DateTimeOffset(evt.FirstSeenAt).ToUnixTimeSeconds(),
+                    new DateTimeOffset(evt.LastSeenAt).ToUnixTimeSeconds())
+                : null;
+
+            if (match is null)
+                continue;
+
+            evt.LegFirstSeenAt = DateTimeOffset.FromUnixTimeSeconds(match.FirstSeen).UtcDateTime;
+            evt.LegLastSeenAt = DateTimeOffset.FromUnixTimeSeconds(match.LastSeen).UtcDateTime;
+            evt.LegDepartureAirport = AirportCode(match.DepartureAirport, rejected);
+            evt.LegArrivalAirport = AirportCode(match.ArrivalAirport, rejected);
+            found++;
+        }
+
+        return new EventLegTally(searched, found, rejected);
     }
 
     /// <summary>Overlapping windows return the same leg more than once.</summary>

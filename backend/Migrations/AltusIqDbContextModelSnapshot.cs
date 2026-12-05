@@ -102,6 +102,23 @@ namespace AltusIQ.Api.Migrations
                     b.Property<int?>("LatencyMs")
                         .HasColumnType("integer");
 
+                    b.Property<string>("LegArrivalAirport")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime?>("LegCheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LegDepartureAirport")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime?>("LegFirstSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LegLastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Model")
                         .HasMaxLength(96)
                         .HasColumnType("character varying(96)");
