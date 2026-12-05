@@ -26,6 +26,15 @@ public class AnomalyEvent
 
     public string? EvidenceJson { get; set; }
 
+    /// <summary>The OpenSky leg the event happened on, from the nightly batch. Null until a batch holds one.</summary>
+    public DateTime? LegFirstSeenAt { get; set; }
+    public DateTime? LegLastSeenAt { get; set; }
+    public string? LegDepartureAirport { get; set; }
+    public string? LegArrivalAirport { get; set; }
+
+    /// <summary>When a nightly batch was last searched for the leg, found or not.</summary>
+    public DateTime? LegCheckedAt { get; set; }
+
     public string? InvestigationJson { get; set; }
     public string InvestigationStatus { get; set; } = Models.InvestigationStatus.Pending;
     public bool Grounded { get; set; }

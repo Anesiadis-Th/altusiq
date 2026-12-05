@@ -137,6 +137,17 @@ public class FlightEnrichmentService : BackgroundService
             return;
         }
 
+        await EnrichFlightsAsync(db, legsByAircraft, date, cutoff, ct);
+        await RecordEventLegsAsync(db, legsByAircraft, date, ct);
+    }
+
+    private async Task EnrichFlightsAsync(
+        AltusIqDbContext db,
+        IReadOnlyDictionary<string, List<OpenSkyFlightInfo>> legsByAircraft,
+        DateTime date,
+        DateTime cutoff,
+        CancellationToken ct)
+    {
         var pending = await db.Flights
             .Where(f => f.ClosedAt != null
                 && f.EnrichedAt == null
@@ -171,6 +182,50 @@ public class FlightEnrichmentService : BackgroundService
         _logger.LogInformation(
             "Enriched date {Date}: {Enriched} matched, {NoMatch} no-match of {Total} pending",
             date.ToString("yyyy-MM-dd"), tally.Enriched, tally.NoMatch, pending.Count);
+    }
+
+    private async Task RecordEventLegsAsync(
+        AltusIqDbContext db,
+        IReadOnlyDictionary<string, List<OpenSkyFlightInfo>> legsByAircraft,
+        DateTime date,
+        CancellationToken ct)
+    {
+        var dayStart = DateTime.SpecifyKind(date.Date, DateTimeKind.Utc);
+        var from = dayStart.AddHours(-_settings.WindowHours);
+        var until = dayStart.AddDays(1);
+
+        var events = await db.AnomalyEvents
+            .Where(e => e.LegFirstSeenAt == null
+                && e.LastSeenAt >= from
+                && e.FirstSeenAt < until)
+            .ToListAsync(ct);
+
+        var tally = FlightEnricher.ApplyToEvents(events, legsByAircraft, DateTime.UtcNow);
+
+        if (tally.RejectedCodes.Count > 0)
+        {
+            _logger.LogWarning(
+                "Stored {Count} event leg airport code(s) as unknown, longer than {Max} characters: {Codes}",
+                tally.RejectedCodes.Count, Flight.AirportCodeMaxLength,
+                string.Join(", ", tally.RejectedCodes.Distinct().Take(10)));
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            db.ChangeTracker.Clear();
+            _logger.LogError(
+                "Event legs for {Date} were not saved: {Reason}",
+                date.ToString("yyyy-MM-dd"), ex.InnerException?.Message ?? ex.Message);
+            return;
+        }
+
+        _logger.LogInformation(
+            "Event legs for {Date}: {Found} of {Searched} events had a leg in the batch",
+            date.ToString("yyyy-MM-dd"), tally.Found, tally.Searched);
     }
 
     private async Task<Dictionary<string, List<OpenSkyFlightInfo>>> FetchDayAsync(
