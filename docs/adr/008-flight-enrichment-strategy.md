@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, amended 2026-12-04 (see [Amendments](#amendments-2026-12-04)).
+Accepted, amended 2026-12-04 and 2026-12-05 (see [Amendments](#amendments-2026-12-04) and [Amendments](#amendments-2026-12-05)).
 
 ## Context
 
@@ -51,3 +51,13 @@ Enrichment runs as `FlightEnrichmentService`, an in-process `BackgroundService` 
 - **Fix.** The columns are 16 characters (`WidenFlightAirportCodes`). Codes are trimmed, and a code longer than the column is stored as unknown and named in a warning, so one value can no longer fail a date. A failed save logs the database's one-line message and moves on to the next date. EF's failed-command event is logged at Debug, so a batch failure no longer prints its SQL. The per-flight log line is gone; a full day was about 5,000 lines.
 - **Tests.** Matching moved from the service into `FlightEnricher`, which needs no database. Seven tests cover the match, the overlap choice, no-match attempts, trimming and the length limit, and one pins the EF model's column width to the enricher's limit: the check that was missing. Removing the length guard, the trim, the attempt count or the overlap rule, or narrowing the column again, each turns the suite red.
 - Same principle as above, from the other side: a bounded batch is only as strong as its worst row. Validate what a column cannot hold before the save, not after.
+
+## Amendments (2026-12-05)
+
+- **About 30% matched.** Once dates could save, enrichment matched 3,840 of the 12,579 flights that closed 2 to 4 December. The matching was not at fault. `/flights/all` returns only the legs that begin and end inside the requested window, not "every flight in a time window" as the Decision says. OpenSky's documentation does not state this; the data shows it. Flights that fit inside one of the twelve 2-hour windows matched 70%, flights that crossed a window boundary 2.7%. Flights that closed in the first hour of a window matched about 15%, in the second hour about 50%, and flights longer than 2 hours almost never.
+- **Retries do not help.** The 3,127 flights of 3 December that missed were fetched again the next night, and 41 matched. A miss comes from the window layout, not from OpenSky publishing late.
+- **Fix.** Windows are still 2 hours, OpenSky's limit, but one now starts every 30 minutes (`Enrichment:WindowStepMinutes`), from 22:30 the day before to 22:00 on the date. Every leg up to 90 minutes long that ends on the date fits inside one of them, and a leg of 90 minutes to 2 hours fits when it starts early enough in its half hour. A leg returned by several windows is kept once. `EnrichmentWindows` lays out the windows and `FlightEnricher.GroupByAircraft` merges the legs, and both are tested without OpenSky.
+- **Expected effect.** On the same three days, the share of flights that fit inside some window rises from 29% to 61%, allowing OpenSky's first and last sighting up to 10 minutes beyond ours. The match rate should roughly double. That is an estimate until a few nightly runs confirm it.
+- **Cost.** A date is 48 calls instead of 12, about 192 credits instead of 48. A pass counts towards `MaxAttempts` (3) when it saves, startup runs included, so a date costs at most about 576 credits over its life, and a day with several deploys stays well under the 4,000 daily `/flights/*` credits. Live polling is still unaffected.
+- **Not fixed.** A leg longer than 2 hours can never fit inside a window, so `/flights/all` cannot return it. By our own sightings, 23% of these three days' flights were in the air longer than that, and OpenSky's legs often run a few minutes beyond ours. About two thirds of those 23% took off or landed in the region, where OpenSky's per-airport arrival and departure endpoints could cover them at a credit cost not yet checked. The rest are overflights, which only `/flights/aircraft` can name, at 30 credits each. For now they stay unknown. The same limit applies to any later reuse of this fetch, including labels for squawk events on long flights.
+- A daily match rate hid what the hour of closing showed at once. Break a rate down by the choices the code makes, here the window, before treating it as a property of the data.
