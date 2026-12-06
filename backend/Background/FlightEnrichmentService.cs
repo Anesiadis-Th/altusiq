@@ -6,19 +6,29 @@ using Microsoft.Extensions.Options;
 
 namespace AltusIQ.Api.Background;
 
+public enum EnrichmentRunOutcome
+{
+    Completed,
+    Failed,
+    RateLimited
+}
+
 public class FlightEnrichmentService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly EnrichmentSettings _settings;
+    private readonly TimeProvider _clock;
     private readonly ILogger<FlightEnrichmentService> _logger;
 
     public FlightEnrichmentService(
         IServiceScopeFactory scopeFactory,
         IOptions<EnrichmentSettings> settings,
+        TimeProvider clock,
         ILogger<FlightEnrichmentService> logger)
     {
         _scopeFactory = scopeFactory;
         _settings = settings.Value;
+        _clock = clock;
         _logger = logger;
     }
 
@@ -29,13 +39,21 @@ public class FlightEnrichmentService : BackgroundService
             "max attempts: {MaxAttempts}, lookback: {Lookback}d",
             _settings.RunAtHourUtc, _settings.MaxAttempts, _settings.MaxLookbackDays);
 
-        await SafeRunAsync(stoppingToken);
+        var outcome = await SafeRunAsync(stoppingToken);
+        var retriesUsed = 0;
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            var delay = TimeUntilNextRun(DateTime.UtcNow);
-            _logger.LogInformation(
-                "Next enrichment run in {Hours:F1}h", delay.TotalHours);
+            (var delay, retriesUsed) = NextRun(
+                _clock.GetUtcNow().UtcDateTime, outcome, retriesUsed, _settings);
+
+            if (retriesUsed > 0)
+                _logger.LogWarning(
+                    "Enrichment run failed, retry {Retry} of {Max} in {Minutes:0} min",
+                    retriesUsed, _settings.RunRetries, delay.TotalMinutes);
+            else
+                _logger.LogInformation(
+                    "Next enrichment run in {Hours:F1}h", delay.TotalHours);
 
             try
             {
@@ -46,36 +64,54 @@ public class FlightEnrichmentService : BackgroundService
                 break;
             }
 
-            await SafeRunAsync(stoppingToken);
+            outcome = await SafeRunAsync(stoppingToken);
         }
 
         _logger.LogInformation("Flight enrichment service stopped");
     }
 
-    private async Task SafeRunAsync(CancellationToken ct)
+    private async Task<EnrichmentRunOutcome> SafeRunAsync(CancellationToken ct)
     {
         try
         {
-            await RunNightlyAsync(ct);
+            return await RunNightlyAsync(ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
+            return EnrichmentRunOutcome.Completed;
+        }
+        catch (Exception ex) when (FlightDayFetcher.IsRateLimited(ex))
+        {
+            _logger.LogError(
+                "OpenSky refused the enrichment run (429), the flights credits are spent until they refill");
+            return EnrichmentRunOutcome.RateLimited;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error during nightly enrichment run");
+            return EnrichmentRunOutcome.Failed;
         }
+    }
+
+    /// <summary>A failed run is retried a few times; a refused one waits for the run hour, after the credits refill.</summary>
+    public static (TimeSpan Delay, int RetriesUsed) NextRun(
+        DateTime nowUtc, EnrichmentRunOutcome outcome, int retriesUsed, EnrichmentSettings settings)
+    {
+        if (outcome == EnrichmentRunOutcome.Failed && retriesUsed < settings.RunRetries)
+            return (TimeSpan.FromMinutes(settings.RunRetryDelayMinutes), retriesUsed + 1);
+
+        return (TimeUntilRunHour(nowUtc, settings.RunAtHourUtc), 0);
     }
 
     /// <summary>A day becomes eligible at the run hour after it ends, so it is fetched once and whole.</summary>
     public static DateTime ClosedBefore(DateTime nowUtc, int runAtHourUtc) =>
         nowUtc.Hour >= runAtHourUtc ? nowUtc.Date : nowUtc.Date.AddDays(-1);
 
-    private TimeSpan TimeUntilNextRun(DateTime nowUtc)
+    private static TimeSpan TimeUntilRunHour(DateTime nowUtc, int runAtHourUtc)
     {
         var next = new DateTime(
             nowUtc.Year, nowUtc.Month, nowUtc.Day,
-            _settings.RunAtHourUtc, 0, 0, DateTimeKind.Utc);
+            runAtHourUtc, 0, 0, DateTimeKind.Utc);
 
         if (next <= nowUtc)
             next = next.AddDays(1);
@@ -83,13 +119,15 @@ public class FlightEnrichmentService : BackgroundService
         return next - nowUtc;
     }
 
-    private async Task RunNightlyAsync(CancellationToken ct)
+    private async Task<EnrichmentRunOutcome> RunNightlyAsync(CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AltusIqDbContext>();
-        var flightsClient = scope.ServiceProvider.GetRequiredService<IOpenSkyFlightsClient>();
+        var fetcher = new FlightDayFetcher(
+            scope.ServiceProvider.GetRequiredService<IOpenSkyFlightsClient>(),
+            _settings, _clock, _logger);
 
-        var nowUtc = DateTime.UtcNow;
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
         var cutoff = ClosedBefore(nowUtc, _settings.RunAtHourUtc);
         var earliest = nowUtc.Date.AddDays(-_settings.MaxLookbackDays);
 
@@ -108,25 +146,32 @@ public class FlightEnrichmentService : BackgroundService
         {
             _logger.LogInformation(
                 "Enrichment run: no pending flights, skipping (0 credits spent)");
-            return;
+            return EnrichmentRunOutcome.Completed;
         }
 
         _logger.LogInformation(
             "Enrichment run: {Count} date(s) with pending flights: {Dates}",
             dates.Count, string.Join(", ", dates.Select(d => d.ToString("yyyy-MM-dd"))));
 
+        var outcome = EnrichmentRunOutcome.Completed;
+
         foreach (var date in dates)
-            await EnrichDateAsync(db, flightsClient, date, cutoff, ct);
+        {
+            if (!await EnrichDateAsync(db, fetcher, date, cutoff, ct))
+                outcome = EnrichmentRunOutcome.Failed;
+        }
+
+        return outcome;
     }
 
-    private async Task EnrichDateAsync(
+    private async Task<bool> EnrichDateAsync(
         AltusIqDbContext db,
-        IOpenSkyFlightsClient flightsClient,
+        FlightDayFetcher fetcher,
         DateTime date,
         DateTime cutoff,
         CancellationToken ct)
     {
-        var legsByAircraft = await FetchDayAsync(flightsClient, date, ct);
+        var legsByAircraft = await fetcher.FetchAsync(date, ct);
 
         if (legsByAircraft.Count == 0)
         {
@@ -134,11 +179,12 @@ public class FlightEnrichmentService : BackgroundService
                 "OpenSky returned no flights at all for {Date} (batch likely not processed yet), " +
                 "skipping this date without incrementing attempts",
                 date.ToString("yyyy-MM-dd"));
-            return;
+            return false;
         }
 
         await EnrichFlightsAsync(db, legsByAircraft, date, cutoff, ct);
         await RecordEventLegsAsync(db, legsByAircraft, date, ct);
+        return true;
     }
 
     private async Task EnrichFlightsAsync(
@@ -226,25 +272,5 @@ public class FlightEnrichmentService : BackgroundService
         _logger.LogInformation(
             "Event legs for {Date}: {Found} of {Searched} events had a leg in the batch",
             date.ToString("yyyy-MM-dd"), tally.Found, tally.Searched);
-    }
-
-    private async Task<Dictionary<string, List<OpenSkyFlightInfo>>> FetchDayAsync(
-        IOpenSkyFlightsClient flightsClient, DateTime date, CancellationToken ct)
-    {
-        var windows = EnrichmentWindows.ForDate(
-            date,
-            TimeSpan.FromHours(_settings.WindowHours),
-            TimeSpan.FromMinutes(_settings.WindowStepMinutes));
-        var legs = new List<OpenSkyFlightInfo>();
-
-        foreach (var (begin, end) in windows)
-        {
-            legs.AddRange(await flightsClient.GetAllFlightsAsync(
-                new DateTimeOffset(begin).ToUnixTimeSeconds(),
-                new DateTimeOffset(end).ToUnixTimeSeconds(),
-                ct));
-        }
-
-        return FlightEnricher.GroupByAircraft(legs);
     }
 }
