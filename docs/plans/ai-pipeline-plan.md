@@ -68,8 +68,8 @@ Since [ADR-019](../adr/019-daily-digest-replaces-per-event-briefs.md) there is n
 
 One model-written digest of the previous UTC day replaces per-event model briefs ([ADR-019](../adr/019-daily-digest-replaces-per-event-briefs.md)).
 
-- [ ] Per-event investigation stops calling the model; every new event gets the data-only brief.
-- [ ] Day table and candidate ranking in code: counts, hold durations, repeats and code changes, outcome labels.
+- [x] Per-event investigation stops calling the model; every new event gets the data-only brief. `InvestigationService` calls `InvestigationAgent.BriefFromDataAsync`; the eval harness keeps `InvestigateAsync`, so the replay gate still covers the model loop the digest will reuse.
+- [x] Day table and candidate ranking in code: counts, hold durations, repeats and code changes, outcome labels. `DayTableBuilder` turns a day's visible events into counts and ranked candidates. Signals: changed code, landed elsewhere, turned back (returned to the airport a fitting route left from), repeated, held 15 minutes or more (about the top 10% of holds over 25 November to 6 December). Ranked by number of signals, then 7700 before 7600, then hold. On 5 and 6 December, 23 and 18 of about 108 events had a signal.
 - [ ] Digest agent on the existing provider loop, tools, budget and checks. Code writes the fixed wording and, when the model fails, a data-only digest.
 - [ ] Storage, an API endpoint and a digest page.
 - [ ] Replay cases from recorded days, in the CI gate.
