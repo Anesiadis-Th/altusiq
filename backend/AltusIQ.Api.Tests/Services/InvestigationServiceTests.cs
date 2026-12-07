@@ -95,21 +95,34 @@ public class InvestigationServiceTests
 
         Assert.Equal(1, await p.DrainAsync());
 
-        Assert.NotEmpty(p.Llm.Requests);
         var (id, result) = Assert.Single(p.Store.Saved);
         Assert.Equal(p.Writer.Single().Id, id);
-        Assert.Equal(InvestigationStatus.Completed, result.Status);
-        Assert.Equal(InvestigationStatus.Completed, p.Store.Rows[id].InvestigationStatus);
-        Assert.Equal("investigate.v3", p.Store.Rows[id].PromptVersion);
+        Assert.Equal(InvestigationStatus.Uninvestigated, result.Status);
+        Assert.Equal(InvestigationStatus.Uninvestigated, p.Store.Rows[id].InvestigationStatus);
         Assert.NotNull(p.Store.Rows[id].InvestigationJson);
     }
 
     [Fact]
-    public async Task The_trace_keeps_what_the_model_saw_so_the_event_can_be_replayed()
+    public async Task An_event_gets_the_data_only_brief_without_a_model_call_while_a_provider_is_enabled()
     {
         var p = new Pipeline();
-        p.Llm.ThenToolCall(ToolNames.GetMetar, """{"icao":"ESSA"}""")
-             .ThenBrief(FakeLlmClient.ValidBrief);
+
+        await p.PollAfter(0, Plane("7700"));
+        await p.PollAfter(120, Plane("7700"));
+        await p.PollAfter(120, Plane("1200"));
+        await p.DrainAsync();
+
+        Assert.Empty(p.Llm.Requests);
+        var row = p.Store.Rows.Values.Single();
+        Assert.Equal(0, row.ModelCalls);
+        Assert.Null(row.Provider);
+        Assert.True(row.Grounded);
+    }
+
+    [Fact]
+    public async Task The_trace_keeps_the_tool_outputs_so_the_event_can_be_replayed()
+    {
+        var p = new Pipeline();
 
         await p.PollAfter(0, Plane("7700"));
         await p.PollAfter(120, Plane("7700"));
@@ -117,14 +130,13 @@ public class InvestigationServiceTests
         await p.DrainAsync();
 
         var row = p.Store.Rows.Values.Single();
-        Assert.Equal(2, row.ModelCalls);
-
         using var trace = System.Text.Json.JsonDocument.Parse(row.InvestigationTraceJson!);
         var root = trace.RootElement;
-        Assert.Equal(2, root.GetProperty("model_calls").GetInt32());
+        Assert.Equal(0, root.GetProperty("model_calls").GetInt32());
         Assert.Contains(ToolNames.GetMetar, root.GetProperty("tools_called").EnumerateArray().Select(t => t.GetString()));
+        Assert.Contains(ToolNames.GetRoute, root.GetProperty("tools_called").EnumerateArray().Select(t => t.GetString()));
         Assert.Contains("FG", root.GetProperty("tool_outputs").GetProperty(ToolNames.GetMetar).GetString());
-        Assert.Contains("ESSA", root.GetProperty("raw_output").GetString());
+        Assert.Equal(InvestigationAgent.DataOnlyReason, root.GetProperty("error").GetString());
     }
 
     [Fact]

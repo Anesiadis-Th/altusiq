@@ -112,13 +112,12 @@ public class InvestigationService : BackgroundService
             if (evt.InvestigationStatus != InvestigationStatus.Pending)
                 return;
 
-            var result = await _agent.InvestigateAsync(evt, _tools, ct);
+            var result = await _agent.BriefFromDataAsync(evt, _tools, ct);
             await _store.SaveInvestigationAsync(id, result, ct);
 
             _logger.LogInformation(
-                "Investigation for {EventId}: {Status} via {Provider}/{Model}, grounded={Grounded}, {Calls} model call(s), tools {Tools}",
-                id, result.Status, result.Provider ?? "none", result.Model ?? "none", result.Grounded,
-                result.ModelCalls, string.Join(",", result.ToolsCalled));
+                "Brief for {EventId}: {Status}, grounded={Grounded}, tools {Tools}",
+                id, result.Status, result.Grounded, string.Join(",", result.ToolsCalled));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

@@ -79,6 +79,22 @@ public sealed class InvestigationAgent
         if (invalid is not null)
             return invalid;
 
+        return await DataOnlyAsync(evt, run, record, FallbackReason(budgetSpent), ct);
+    }
+
+    /// <summary>Production's per-event path since ADR-019: the tools and the data-only brief, never a model call.</summary>
+    public async Task<InvestigationResult> BriefFromDataAsync(
+        AnomalyEvent evt, IInvestigationToolSource tools, CancellationToken ct)
+    {
+        if (evt.Sensitive)
+            return InvestigationResult.Skipped(_prompts.Version);
+
+        return await DataOnlyAsync(evt, new ToolRun(evt, tools), EventRecordJson(evt), DataOnlyReason, ct);
+    }
+
+    private async Task<InvestigationResult> DataOnlyAsync(
+        AnomalyEvent evt, ToolRun run, string record, string reason, CancellationToken ct)
+    {
         await run.GatherAllAsync(ct);
         var brief = DeterministicBrief.Build(evt, run.Outputs);
         var grounded = GroundednessChecker.Check(brief.ToJson(), run.Outputs.Values.Append(record));
@@ -86,8 +102,10 @@ public sealed class InvestigationAgent
         return new InvestigationResult(
             InvestigationStatus.Uninvestigated, brief, grounded.Grounded, grounded.Unsupported,
             _prompts.Version, null, null, 0, 0, 0, run.ModelCalls, run.Calls, run.Outputs,
-            FallbackReason(budgetSpent), null);
+            reason, null);
     }
+
+    public const string DataOnlyReason = "per-event briefs are data-only (ADR-019)";
 
     /// <summary>The eval harness matches on this text.</summary>
     public const string BudgetSpentReason = "model call budget spent";
