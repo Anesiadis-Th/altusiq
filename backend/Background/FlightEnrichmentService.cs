@@ -40,17 +40,15 @@ public class FlightEnrichmentService : BackgroundService
             _settings.RunAtHourUtc, _settings.MaxAttempts, _settings.MaxLookbackDays);
 
         var outcome = await SafeRunAsync(stoppingToken);
-        var retriesUsed = 0;
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            (var delay, retriesUsed) = NextRun(
-                _clock.GetUtcNow().UtcDateTime, outcome, retriesUsed, _settings);
+            var delay = NextRun(_clock.GetUtcNow().UtcDateTime, outcome, _settings);
 
-            if (retriesUsed > 0)
+            if (outcome == EnrichmentRunOutcome.Failed)
                 _logger.LogWarning(
-                    "Enrichment run failed, retry {Retry} of {Max} in {Minutes:0} min",
-                    retriesUsed, _settings.RunRetries, delay.TotalMinutes);
+                    "Enrichment run did not finish, next try in {Minutes:0} min",
+                    delay.TotalMinutes);
             else
                 _logger.LogInformation(
                     "Next enrichment run in {Hours:F1}h", delay.TotalHours);
@@ -93,14 +91,15 @@ public class FlightEnrichmentService : BackgroundService
         }
     }
 
-    /// <summary>A failed run is retried a few times; a refused one waits for the run hour, after the credits refill.</summary>
-    public static (TimeSpan Delay, int RetriesUsed) NextRun(
-        DateTime nowUtc, EnrichmentRunOutcome outcome, int retriesUsed, EnrichmentSettings settings)
+    /// <summary>A failed run is tried again every retry delay until the next run hour; a refused one waits for the run hour, after the credits refill.</summary>
+    public static TimeSpan NextRun(DateTime nowUtc, EnrichmentRunOutcome outcome, EnrichmentSettings settings)
     {
-        if (outcome == EnrichmentRunOutcome.Failed && retriesUsed < settings.RunRetries)
-            return (TimeSpan.FromMinutes(settings.RunRetryDelayMinutes), retriesUsed + 1);
+        var untilRunHour = TimeUntilRunHour(nowUtc, settings.RunAtHourUtc);
+        var retryDelay = TimeSpan.FromMinutes(settings.RunRetryDelayMinutes);
 
-        return (TimeUntilRunHour(nowUtc, settings.RunAtHourUtc), 0);
+        return outcome == EnrichmentRunOutcome.Failed && retryDelay < untilRunHour
+            ? retryDelay
+            : untilRunHour;
     }
 
     /// <summary>A day becomes eligible at the run hour after it ends, so it is fetched once and whole.</summary>

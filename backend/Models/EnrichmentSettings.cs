@@ -9,6 +9,5 @@ public class EnrichmentSettings
     public int WindowStepMinutes { get; set; } = 30;
     public int FetchRetries { get; set; } = 3;
     public int FetchRetryDelaySeconds { get; set; } = 30;
-    public int RunRetries { get; set; } = 3;
     public int RunRetryDelayMinutes { get; set; } = 60;
 }

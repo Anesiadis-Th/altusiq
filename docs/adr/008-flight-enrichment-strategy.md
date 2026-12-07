@@ -70,3 +70,12 @@ Enrichment runs as `FlightEnrichmentService`, an in-process `BackgroundService` 
 - **Cost.** A retry run fetches a date from its first window again, so a run that fails late in a date can spend up to another 1,440 credits. The retries cannot spend past the 4,000: OpenSky then answers 429 and the service waits for the next run hour. Whether a failed call costs credits is not measured.
 - **Tests.** The fetcher runs against a scripted client on a fake clock: which failures are retried, the waits, giving up after the third retry, and that earlier windows keep their legs. The schedule after a completed, failed or refused run is a pure function, `FlightEnrichmentService.NextRun`. Removing either retry turns eight tests red.
 - A job that tries once a day turns any short outage into a lost day. Retry where repeating can succeed, and stop where it cannot.
+
+## Amendments (2026-12-07)
+
+- **A second night lost, retries included.** The 04:00 UTC run on 7 December saved nothing for 6 December: none of its 3,764 flights had an attempt. The machine had not restarted, so the run and its three reruns at 05:00, 06:00 and 07:00 all ended without saving. A restart at 16:16 fetched the date in 18 seconds, 1,995 of 3,755 flights matched, and the flights credits went from 4,000 to 2,560, so the night's four runs had spent none. The same code fails at 04:00 and works in the afternoon, which points to OpenSky not having published the date's batch by 07:00. The logs that would confirm it were out of reach of `fly logs`.
+- **Fix.** A run that fails, or finds no flights for a date, now runs again every `RunRetryDelayMinutes` (60) until the next run hour, instead of three times. `RunRetries` is gone. A 429 still waits for the run hour.
+- **Cost.** The reruns still cannot spend past the 4,000, since OpenSky then answers 429. The four runs that saved nothing on 7 December spent nothing.
+- **Not handled.** A rerun that catches a batch only partly published would save the date with a low match rate, and with `MaxAttempts` 1 the date is not fetched again. The daily match rate would show it.
+- **Tests.** `NextRun` is stepped through a day of failed runs: 24 runs an hour apart, ending at the next run hour.
+- A retry count guesses how long an outage lasts. When the wait is for someone else's schedule, keep trying until the next scheduled run.
