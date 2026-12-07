@@ -58,8 +58,8 @@ Label each event's outcome (returned to origin, planned destination, elsewhere, 
 The nightly enrichment's `/flights/all` fetch is global, so it already holds the legs of some event aircraft at no extra credit cost, but not all of them. The endpoint returns only legs that begin and end inside a 2-hour window, so a leg longer than 2 hours never appears, and each call costs 30 credits; enrichment spends about 1,440 of the 4,000 daily `/flights/*` credits ([ADR-008](../adr/008-flight-enrichment-strategy.md), amendment 2026-12-05). An event on a longer leg needs `/flights/aircraft`, one call per aircraft with a window wide enough to hold the whole flight, or stays unknown.
 
 - [x] Find the EF update exception from Fly v77: the airport columns could not hold OpenSky's longer airfield codes, fixed 2026-12-04 (ADR-008).
-- [ ] Measure the share of a day's events whose leg the nightly fetch already holds.
-- [ ] Label from the nightly fetch, by the day the leg ends, which can be the day after the event.
+- [x] Measure the share of a day's events whose leg the nightly fetch already holds: 62 of 158 events on 2026-12-05 (39%) and 43 of 137 on 2026-12-06 (31%), counting events that ended before 22:00 so their batch is final. The nightly run stores each event's leg since 2026-12-05 (ADR-008).
+- [x] Label from the nightly fetch, by the day the leg ends, which can be the day after the event. `EventOutcomeLabeler` labels from the stored leg and the adsbdb route in the event's trace; how a route has to fit is in the [ADR-019](../adr/019-daily-digest-replaces-per-event-briefs.md) amendment of 2026-12-07. Of the 199 visible events of 5 and 6 December: 17 returned to origin, 9 planned destination, 3 elsewhere, 170 unknown (124 with no leg).
 - [ ] Measure `/flights/aircraft`'s cost with one call (ADR-008 gives 30 credits, unmeasured) before using it for the rest, under a daily cap that leaves enrichment its 1,440 credits.
 
 Since [ADR-019](../adr/019-daily-digest-replaces-per-event-briefs.md) there is no per-event model brief to score, so the labels are facts the daily digest must agree with, checked in code.
@@ -96,7 +96,7 @@ Go-around detection (invisible at 120 s), natural-language filters, a loss-of-co
 ## Tests per step
 
 - **Step 0:** sweep closes only events created before startup and re-queues `pending` once; trace round-trips through the store; budget waits nothing on the first call and the full spacing on the second; replay runs in CI with zero expectation failures.
-- **Step 1:** matcher picks the max-overlap leg; null arrival gives `unknown`; a route that does not fit the trail gives `unknown`; equal departure and arrival gives returned-to-origin; an event whose leg ends the next day is labelled from that day's fetch; per-aircraft calls stop at the daily cap; reruns are idempotent and never fetch twice.
+- **Step 1:** matcher picks the max-overlap leg; null arrival gives `unknown`; a route that fits neither end of the leg gives `unknown`; an arrival outside the airport index gives `unknown`, not elsewhere; equal departure and arrival gives returned-to-origin; an event whose leg ends the next day is labelled from that day's fetch; per-aircraft calls stop at the daily cap; reruns are idempotent and never fetch twice.
 - **Step 1b:** every event id in a digest belongs to its day; banned words and ungrounded figures are rejected; a failed model or a spent budget gives the data-only digest; a day whose batch is missing gives a digest without labels; the per-event path makes no model call.
 - **Step 2:** unknown fact ids rejected; converted units pass within tolerance; underivable numbers and absent IATA codes fail; disabling the check turns the suite red.
 - **Step 3:** baseline needs N prior flights and a clear majority; GA and low circuits never flag; episodes merge inside the window only; ids are deterministic across reruns.

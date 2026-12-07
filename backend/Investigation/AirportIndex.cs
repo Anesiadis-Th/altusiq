@@ -10,13 +10,17 @@ public sealed class AirportIndex
     public sealed record Nearby(Airport Airport, double DistanceKm, double BearingDeg);
 
     private readonly IReadOnlyList<Airport> _airports;
+    private readonly HashSet<string> _icaoCodes;
 
     public AirportIndex(IReadOnlyList<Airport> airports)
     {
         _airports = airports;
+        _icaoCodes = airports.Select(a => a.Icao).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     public int Count => _airports.Count;
+
+    public bool Contains(string icao) => _icaoCodes.Contains(icao);
 
     public static AirportIndex LoadEmbedded()
     {
