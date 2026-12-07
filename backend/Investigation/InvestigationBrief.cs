@@ -167,7 +167,7 @@ public static class BriefValidator
         yield return ("recommended_follow_up", brief.RecommendedFollowUp);
     }
 
-    private static bool ContainsKey(JsonElement element, string key)
+    internal static bool ContainsKey(JsonElement element, string key)
     {
         switch (element.ValueKind)
         {
@@ -185,7 +185,7 @@ public static class BriefValidator
         }
     }
 
-    private static bool RequireString(JsonElement obj, string name, out string value, out string error)
+    internal static bool RequireString(JsonElement obj, string name, out string value, out string error)
     {
         value = string.Empty;
         if (!obj.TryGetProperty(name, out var el) || el.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(el.GetString()))
@@ -198,7 +198,7 @@ public static class BriefValidator
         return true;
     }
 
-    private static bool RequireStringArray(JsonElement obj, string name, out IReadOnlyList<string> value, out string error)
+    internal static bool RequireStringArray(JsonElement obj, string name, out IReadOnlyList<string> value, out string error)
     {
         value = [];
         if (!obj.TryGetProperty(name, out var el) || el.ValueKind != JsonValueKind.Array)
