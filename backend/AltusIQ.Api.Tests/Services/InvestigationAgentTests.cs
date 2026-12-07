@@ -247,7 +247,7 @@ public class InvestigationAgentTests
         var asked = TimeSpan.FromSeconds(24.8325);
         var askedAgain = TimeSpan.FromSeconds(1.9275);
 
-        Assert.True(InvestigationAgent.PaddedRetryWait(asked) >= asked + askedAgain);
+        Assert.True(ModelLoop.PaddedRetryWait(asked) >= asked + askedAgain);
     }
 
     [Fact]

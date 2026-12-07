@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using AltusIQ.Api.Llm;
 using AltusIQ.Api.Models;
@@ -19,12 +18,11 @@ public sealed class InvestigationAgent
         WriteIndented = false
     };
 
-    private readonly ILlmClient _llm;
     private readonly LlmSettings _settings;
     private readonly PromptStore _prompts;
     private readonly LlmCallBudget _budget;
-    private readonly TimeProvider _clock;
     private readonly ILogger<InvestigationAgent> _logger;
+    private readonly ModelLoop _loop;
 
     public InvestigationAgent(
         ILlmClient llm,
@@ -34,12 +32,11 @@ public sealed class InvestigationAgent
         TimeProvider clock,
         ILogger<InvestigationAgent> logger)
     {
-        _llm = llm;
         _settings = settings.Value;
         _prompts = prompts;
         _budget = budget;
-        _clock = clock;
         _logger = logger;
+        _loop = new ModelLoop(llm, _settings, budget, clock, logger);
     }
 
     public async Task<InvestigationResult> InvestigateAsync(
@@ -120,131 +117,50 @@ public sealed class InvestigationAgent
     private async Task<ProviderOutcome> RunProviderAsync(
         LlmProviderSettings provider, AnomalyEvent evt, string record, ToolRun run, CancellationToken ct)
     {
-        var messages = new List<ChatMessage>
+        var outcome = await _loop.RunAsync(provider, new Conversation<InvestigationBrief>
         {
-            ChatMessage.System(_prompts.SystemPrompt),
-            ChatMessage.User(UserPrompt(record, run))
-        };
+            Subject = evt.Id.ToString(),
+            Messages = [ChatMessage.System(_prompts.SystemPrompt), ChatMessage.User(UserPrompt(record, run))],
+            Tools = ToolDefinitions.All,
+            ExecuteToolAsync = (call, token) => run.ExecuteAsync(call.Name, call.ArgumentsJson, token),
+            SingleShotAsync = async token =>
+            {
+                await run.GatherAllAsync(token);
+                return [ChatMessage.System(_prompts.SystemPrompt), ChatMessage.User(SingleShotPrompt(record, run))];
+            },
+            Parse = BriefValidator.TryParse,
+            ReplyNow = "You have used all six tool rounds. Reply now with only the JSON brief."
+        }, ct);
 
-        var toolsSupported = true;
-        var toolSteps = 0;
-        var transportRetries = 0;
-        var rateLimitRetries = 0;
-        var validationRetries = 0;
-        var inputTokens = 0;
-        var outputTokens = 0;
-        var stopwatch = Stopwatch.StartNew();
+        run.ModelCalls += outcome.ModelCalls;
 
-        while (true)
+        switch (outcome.Ending)
         {
-            var offerTools = toolsSupported && toolSteps < _settings.MaxToolSteps;
-
-            if (toolsSupported && toolSteps >= _settings.MaxToolSteps && messages[^1].Role == "tool")
-                messages.Add(ChatMessage.User("You have used all six tool rounds. Reply now with only the JSON brief."));
-
-            if (!_budget.TryReserve(out var wait))
-                return new ProviderOutcome(null, BudgetExhausted: true);
-
-            if (wait > TimeSpan.Zero)
-                await Task.Delay(wait, _clock, ct);
-
-            LlmResponse response;
-            try
-            {
-                run.ModelCalls++;
-                response = await _llm.CompleteAsync(
-                    new LlmRequest(provider, messages, offerTools ? ToolDefinitions.All : null), ct);
-            }
-            catch (LlmException ex) when (ex.Kind == LlmFailureKind.ToolsUnsupported)
-            {
-                _logger.LogInformation("{Provider}/{Model} lacks tool calling, switching to single-shot mode",
-                    provider.Name, provider.Model);
-                toolsSupported = false;
-                await run.GatherAllAsync(ct);
-                messages =
-                [
-                    ChatMessage.System(_prompts.SystemPrompt),
-                    ChatMessage.User(SingleShotPrompt(record, run))
-                ];
-                continue;
-            }
-            catch (LlmException ex) when (ex.IsTransient && ex.RetryAfter is { } retryAfter
-                                          && WithinRetryCap(retryAfter) && rateLimitRetries < _settings.MaxRateLimitRetries)
-            {
-                rateLimitRetries++;
-                var retryWait = PaddedRetryWait(retryAfter);
-                _logger.LogWarning(ex, "{Provider} failed ({Kind}), retry {Attempt} of {Max} in {Seconds:0.#} s, {Asked:0.#} s asked",
-                    provider.Name, ex.Kind, rateLimitRetries, _settings.MaxRateLimitRetries, retryWait.TotalSeconds, retryAfter.TotalSeconds);
-                await Task.Delay(retryWait, _clock, ct);
-                continue;
-            }
-            catch (LlmException ex) when (ex.IsTransient && ex.RetryAfter is null && transportRetries < 1)
-            {
-                transportRetries++;
-                _logger.LogWarning(ex, "{Provider} failed ({Kind}), retrying once", provider.Name, ex.Kind);
-                continue;
-            }
-            catch (LlmException ex)
-            {
-                _logger.LogWarning(ex, "{Provider} failed ({Kind}), moving to the next provider", provider.Name, ex.Kind);
-                return new ProviderOutcome(null, false);
-            }
-
-            // Retry allowances are per call: the growing conversation can hit the token limit again.
-            transportRetries = 0;
-            rateLimitRetries = 0;
-
-            inputTokens += response.InputTokens;
-            outputTokens += response.OutputTokens;
-
-            if (offerTools && response.ToolCalls.Count > 0)
-            {
-                toolSteps++;
-                messages.Add(ChatMessage.Assistant(response.Content, response.ToolCalls));
-
-                foreach (var call in response.ToolCalls)
-                {
-                    var output = await run.ExecuteAsync(call.Name, call.ArgumentsJson, ct);
-                    messages.Add(ChatMessage.Tool(call.Id, output));
-                }
-
-                continue;
-            }
-
-            if (BriefValidator.TryParse(response.Content, out var brief, out var error))
-            {
-                var grounded = GroundednessChecker.Check(brief!.ToJson(), run.Outputs.Values.Append(record));
+            case LoopEnding.Completed:
+                var brief = outcome.Value!;
+                var grounded = GroundednessChecker.Check(brief.ToJson(), run.Outputs.Values.Append(record));
 
                 if (!grounded.Grounded)
                     _logger.LogInformation("Brief for {EventId} is ungrounded: {Tokens}", evt.Id, string.Join(", ", grounded.Unsupported));
 
                 return new ProviderOutcome(new InvestigationResult(
                     InvestigationStatus.Completed, brief, grounded.Grounded, grounded.Unsupported,
-                    _prompts.Version, provider.Name, provider.Model, inputTokens, outputTokens,
-                    (int)stopwatch.ElapsedMilliseconds, run.ModelCalls, run.Calls, run.Outputs, null, response.Content), false);
-            }
+                    _prompts.Version, provider.Name, provider.Model, outcome.InputTokens, outcome.OutputTokens,
+                    outcome.LatencyMs, run.ModelCalls, run.Calls, run.Outputs, null, outcome.RawOutput), false);
 
-            if (validationRetries < 1)
-            {
-                validationRetries++;
-                messages.Add(ChatMessage.Assistant(response.Content));
-                messages.Add(ChatMessage.User(
-                    $"That reply was rejected: {error}. Reply again with only the JSON object in the required shape."));
-                continue;
-            }
+            case LoopEnding.InvalidOutput:
+                return new ProviderOutcome(new InvestigationResult(
+                    InvestigationStatus.InvalidOutput, null, false, [], _prompts.Version, provider.Name, provider.Model,
+                    outcome.InputTokens, outcome.OutputTokens, outcome.LatencyMs, run.ModelCalls, run.Calls, run.Outputs,
+                    outcome.Error, outcome.RawOutput), false);
 
-            _logger.LogWarning("{Provider} produced invalid output twice for {EventId}: {Error}", provider.Name, evt.Id, error);
-            return new ProviderOutcome(new InvestigationResult(
-                InvestigationStatus.InvalidOutput, null, false, [], _prompts.Version, provider.Name, provider.Model,
-                inputTokens, outputTokens, (int)stopwatch.ElapsedMilliseconds, run.ModelCalls, run.Calls, run.Outputs,
-                error, response.Content), false);
+            case LoopEnding.BudgetExhausted:
+                return new ProviderOutcome(null, BudgetExhausted: true);
+
+            default:
+                return new ProviderOutcome(null, false);
         }
     }
-
-    // A provider's hint can undershoot when its token estimate for the same request grows.
-    internal static TimeSpan PaddedRetryWait(TimeSpan hint) => hint + hint / 10 + TimeSpan.FromSeconds(1);
-
-    private bool WithinRetryCap(TimeSpan wait) => wait <= TimeSpan.FromSeconds(_settings.MaxRetryWaitSeconds);
 
     private static string UserPrompt(string record, ToolRun run) =>
         $"Event record:\n{record}\n\nGather what you need with the tools, then reply with only the JSON brief.";
